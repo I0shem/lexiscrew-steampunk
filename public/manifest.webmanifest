@@ -1,0 +1,19 @@
+{
+  "name": "LexiScrew — Друкарська Майстерня Слів",
+  "short_name": "LexiScrew",
+  "description": "Головоломка з 2D-фізикою та клавішами вінтажної друкарської машинки для вивчення англійських слів.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1c1613",
+  "theme_color": "#1c1613",
+  "lang": "uk",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

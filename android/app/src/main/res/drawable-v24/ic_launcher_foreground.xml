@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer brass bezel -->
+    <path
+        android:fillColor="#C8943C"
+        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
+    <!-- Inner dark rim -->
+    <path
+        android:fillColor="#2D1E14"
+        android:pathData="M54,29 A25,25 0 1,0 54,79 A25,25 0 1,0 54,29 Z" />
+    <!-- Ivory typewriter keycap -->
+    <path
+        android:fillColor="#F3E7CE"
+        android:pathData="M54,31.5 A22.5,22.5 0 1,0 54,76.5 A22.5,22.5 0 1,0 54,31.5 Z" />
+    <!-- Crisp typewriter letter A -->
+    <path
+        android:fillColor="#241911"
+        android:fillType="evenOdd"
+        android:pathData="M54,37 L42,69 L48.2,69 L50.7,61.8 L57.3,61.8 L59.8,69 L66,69 Z M54,45.2 L56.1,56.8 L51.9,56.8 Z" />
+</vector>
