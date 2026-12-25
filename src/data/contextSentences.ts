@@ -1,4 +1,9 @@
-import type { VocabWord } from './types';
+import type { VocabTrack, VocabWord } from './types';
+
+export interface ContextPair {
+  en: string;
+  ua: string;
+}
 
 const VERBS = new Set([
   'RUE', 'HEED', 'LOFT', 'WANE', 'CHIDE', 'COVET', 'DAUNT', 'ELATE', 'FEIGN', 'INFER',
@@ -16,6 +21,7 @@ const VERBS = new Set([
   'RENEGE', 'REPROACH', 'REQUITE', 'RESCIND', 'REVERE', 'RUMINATE', 'SATIATE', 'SQUANDER', 'STYMIE',
   'SUCCUMB', 'SUFFUSE', 'SUNDER', 'SUPPLANT', 'SURMISE', 'THWART', 'TRUNCATE', 'UNDULATE', 'UPBRAID',
   'VENERATE', 'VILIFY', 'WALLOW', 'WAYLAY', 'WINNOW', 'WRANGLE', 'WRITHE', 'INVEST', 'LAUNCH', 'SELL',
+  'ABJURE', 'ABROGATE', 'ADVOCATE', 'CONQUER', 'ENGRAVE', 'INSPIRE', 'HEAL', 'CARVE', 'SING', 'DRAW',
 ]);
 
 const ADJS = new Set([
@@ -42,125 +48,764 @@ const ADJS = new Set([
   'TEMPORAL', 'TENUOUS', 'TIMOROUS', 'TORRENT', 'TORTUOUS', 'TRANQUIL', 'TURBID', 'TURGID', 'UNCTUOUS',
   'UNGAINLY', 'UNRULY', 'URBANE', 'VACUOUS', 'VALIANT', 'VEHEMENT', 'VENIAL', 'VERBOSE', 'VERDANT',
   'VIABLE', 'VIGILANT', 'VIGOROUS', 'VISCOUS', 'VOLATILE', 'VOLUBLE', 'VULGAR', 'WINSOME', 'WISTFUL',
-  'ZEALOUS',
+  'ZEALOUS', 'ANXIOUS', 'GRATEFUL', 'PEACEFUL', 'THANKFUL', 'HOPEFUL', 'FURIOUS', 'JEALOUS', 'ATHLETIC',
 ]);
 
-const OVERRIDES: Record<string, string> = {
-  CAROL: 'We sang a festive ____ beside the fireplace.',
-  SNOW: 'Fresh white ____ covered the rooftops overnight.',
-  STAR: 'A golden ____ shone on top of the tree.',
-  BELL: 'The brass ____ rang softly in the winter air.',
-  GIFT: 'She wrapped a ribbon around the holiday ____.',
-  TREE: 'They decorated the evergreen ____ with glass globes.',
-  SLEIGH: 'The horses pulled the wooden ____ through the pine forest.',
-  CANDLE: 'A single warm ____ flickered on the windowsill.',
-  GARLAND: 'Twinkling lights glowed along the festive ____.',
-  ORNAMENT: 'She hung a fragile glass ____ on the branch.',
-  CLOCK: 'The antique brass ____ struck twelve at midnight.',
-  GEAR: 'A tiny copper ____ clicked inside the mechanism.',
-  BRASS: 'The typewriter keys were framed in polished ____.',
-  STEAM: 'White ____ hissed from the locomotive chimney.',
-  SHIP: 'The wooden ____ sailed calmly past the harbor.',
-  TRAIN: 'Our morning ____ arrived on platform three.',
-  PLANE: 'The silver ____ rose gracefully above the clouds.',
-  TICKET: 'Please keep your boarding ____ ready at the gate.',
-  BRIDGE: 'Lanterns lit the stone ____ across the river.',
-  PASSPORT: 'The officer stamped her ____ at the border.',
-  COMPASS: 'The hiker checked his brass ____ before turning north.',
-  CODE: 'She pushed clean, well-tested ____ to the repository.',
-  BUG: 'A quick test revealed a subtle ____ in the loop.',
-  SERVER: 'The backup ____ responded in under ten milliseconds.',
-  CLOUD: 'All notes synced securely to the ____.',
-  CACHE: 'Clearing the browser ____ fixed the stale layout.',
-  SOCKET: 'The live game updates arrived over a Web ____.',
-  QUERY: 'An index made the database ____ ten times faster.',
-  TOKEN: 'Each request carried a signed access ____.',
-  DEPLOY: 'They waited for green tests before the final ____.',
-  KERNEL: 'The operating system ____ manages memory and hardware.',
-  DOCKER: 'They packaged the app inside a lightweight ____ container.',
-  HEART: 'He read the handwritten letter with a warm ____.',
-  HOME: 'After a long journey, they finally arrived ____.',
-  TIME: 'Good craftsmanship always takes patience and ____.',
-  KEY: 'The falling lever unlocked the hanging brass ____.',
-  BOOK: 'She opened the leather-bound ____ to chapter one.',
-  ATOM: 'Every chemical element is built from a unique type of ____.',
-  ORBIT: 'The silver satellite entered a stable ____ around Mars.',
-  GALAXY: 'Millions of stars swirl inside a spiral ____.',
-  PHOTON: 'Light travels across space as a tiny ____ of energy.',
-  QUANTUM: 'The lecture introduced ____ physics with clear diagrams.',
-  ECLIPSE: 'Crowds gathered outside to watch the solar ____.',
-  NEBULA: 'Telescopes captured a glowing pink ____ deep in space.',
-  GRAVITY: 'Earth’s ____ keeps the moon circling our sky.',
-  BUDGET: 'The team trimmed travel costs to stay within ____.',
-  PROFIT: 'Strong holiday demand boosted quarterly ____ sharply.',
-  INVOICE: 'Please attach the signed ____ for accounting.',
-  STARTUP: 'The young ____ pitched its prototype to local angels.',
-  REVENUE: 'Annual ____ grew faster after launching the mobile app.',
-  EQUITY: 'Founders shared early ____ with the core engineers.',
-  APPLE: 'She sliced a crisp red ____ for the morning snack.',
-  BREAD: 'The bakery smelled of warm sourdough ____.',
-  COFFEE: 'He poured a cup of hot ____ before reading the paper.',
-  HONEY: 'Golden ____ drizzled slowly over the oatmeal.',
-  SALMON: 'Grilled ____ with lemon made a quick healthy dinner.',
-  GARLIC: 'Roast the ____ until it turns soft and sweet.',
-  CARAMEL: 'Warm ____ covered the baked apple tart.',
-  EAGLE: 'A golden ____ soared quietly above the canyon.',
-  FOREST: 'Sunlight filtered gently through the misty pine ____.',
-  GLACIER: 'The ancient ____ carved a wide blue valley.',
-  CANYON: 'Echoes traveled cleanly across the red stone ____.',
-  WILLOW: 'A weeping ____ leaned over the calm pond.',
-  ABYSS: 'The diver shone a lamp into the dark ocean ____.',
-  AXIOM: 'Equality is treated as a fundamental ____ in mathematics.',
-  BASTION: 'The stone fortress stood as a ____ against winter storms.',
-  BREVITY: 'Readers admired the clarity and ____ of her essay.',
-  CIPHER: 'The spy decoded the brass ____ hidden in the book.',
-  ENIGMA: 'How the ancient clock survived remains an ____.',
-  EPHEMERAL: 'Morning frost on windowpanes is bright yet ____.',
-  ERUDITE: 'Her ____ commentary illuminated every page of the text.',
-  LACONIC: 'He gave a ____ nod and returned straight to work.',
-  MYRIAD: 'A ____ of stars glittered above the silent observatory.',
-  NADIR: 'Confidence reached its ____ before the remarkable comeback.',
-  PANACEA: 'No single policy works as a universal ____.',
-  PARADIGM: 'The discovery sparked a bold new scientific ____.',
-  PARADOX: 'Standing still while moving fast felt like a ____.',
-  PRISTINE: 'Fresh snowfall kept the mountain ridge completely ____.',
-  SOLSTICE: 'The winter ____ marks the longest night of the year.',
-  SUBLIME: 'The choir filled the cathedral with ____ harmony.',
-  SYNERGY: 'Clear roles created genuine ____ across both teams.',
-  TRANQUIL: 'The lake remained ____ under the pale silver moon.',
-  ZENITH: 'By midday the bright sun reached its ____.',
-  ZEPHYR: 'A gentle ____ rustled the paper lanterns.',
+const OVERRIDES: Record<string, ContextPair> = {
+  // Christmas & Winter
+  CAROL: {
+    en: 'We sang a festive ____ beside the fireplace.',
+    ua: 'Біля каміна ми заспівали святковий твір — ____.',
+  },
+  SNOW: {
+    en: 'Fresh white ____ covered the rooftops overnight.',
+    ua: 'За ніч дахи вкрив свіжий білий ____.',
+  },
+  STAR: {
+    en: 'A golden ____ shone on top of the tree.',
+    ua: 'На верхівці ялинки сяяла золота ____.',
+  },
+  BELL: {
+    en: 'The brass ____ rang softly in the winter air.',
+    ua: 'У зимовому повітрі тихо продзвенів латунний ____.',
+  },
+  GIFT: {
+    en: 'She wrapped a ribbon around the holiday ____.',
+    ua: 'Вона обвʼязала стрічкою святковий ____.',
+  },
+  TREE: {
+    en: 'They decorated the evergreen ____ with glass globes.',
+    ua: 'Вони прикрасили скляними кулями вічнозелене ____.',
+  },
+  SLEIGH: {
+    en: 'The horses pulled the wooden ____ through the pine forest.',
+    ua: 'Коні везли сосновим лісом деревʼяні ____.',
+  },
+  CANDLE: {
+    en: 'A single warm ____ flickered on the windowsill.',
+    ua: 'На підвіконні мерехтіла тепла ____.',
+  },
+  GARLAND: {
+    en: 'Twinkling lights glowed along the festive ____.',
+    ua: 'Святковими вогниками сяяла ____.',
+  },
+  ORNAMENT: {
+    en: 'She hung a fragile glass ____ on the branch.',
+    ua: 'Вона повісила на гілку тендітну скляну прикрасу — ____.',
+  },
+  SOLSTICE: {
+    en: 'The winter ____ marks the longest night of the year.',
+    ua: 'Найдовшу ніч року позначає зимове ____.',
+  },
+  MANGER: {
+    en: 'The nativity scene featured a wooden ____ in the center.',
+    ua: 'У центрі вертепу стояли деревʼяні ____.',
+  },
+  TINSEL: {
+    en: 'Shiny silver ____ sparkled along the stairs.',
+    ua: 'Уздовж сходів блищала срібляста ____.',
+  },
+  LULLABY: {
+    en: 'A gentle ____ calmed the sleepy child before midnight.',
+    ua: 'Перед північчю дитину заспокоїла ніжна ____.',
+  },
+  CHIME: {
+    en: 'The distant ____ echoed across the snowy square.',
+    ua: 'Над засніженою площею лунав далекий ____.',
+  },
+  HEARTH: {
+    en: 'Neighbors gathered beside the glowing ____.',
+    ua: 'Сусіди зібралися біля теплого домашнього вогнища — ____.',
+  },
+  // Steampunk & Core
+  CLOCK: {
+    en: 'The antique brass ____ struck twelve at midnight.',
+    ua: 'Опівночі дванадцяту годину пробив старовинний ____.',
+  },
+  GEAR: {
+    en: 'A tiny copper ____ clicked inside the mechanism.',
+    ua: 'Усередині механізму клацнула маленька ____.',
+  },
+  BRASS: {
+    en: 'The typewriter keys were framed in polished ____.',
+    ua: 'Клавіші друкарської машинки обрамляла полірована ____.',
+  },
+  STEAM: {
+    en: 'White ____ hissed from the locomotive chimney.',
+    ua: 'Із труби локомотива з шипінням вирвалася біла ____.',
+  },
+  HEART: {
+    en: 'He read the handwritten letter with a warm ____.',
+    ua: 'Він читав листа, наповнивши теплом своє ____.',
+  },
+  HOME: {
+    en: 'After a long journey, they finally arrived ____.',
+    ua: 'Після довгої дороги мандрівники нарешті повернулись у ____.',
+  },
+  TIME: {
+    en: 'Good craftsmanship always takes patience and ____.',
+    ua: 'Справжня майстерність потребує терпіння і часу — ____.',
+  },
+  KEY: {
+    en: 'The falling lever unlocked the hanging brass ____.',
+    ua: 'Важіль, що впав, відімкнув підвісний латунний ____.',
+  },
+  BOOK: {
+    en: 'She opened the leather-bound ____ to chapter one.',
+    ua: 'Вона розгорнула на першому розділі шкіряне видання — ____.',
+  },
+  // Travel
+  SHIP: {
+    en: 'The wooden ____ sailed calmly past the harbor.',
+    ua: 'Повз гавань спокійно проплив деревʼяний ____.',
+  },
+  TRAIN: {
+    en: 'Our morning ____ arrived on platform three.',
+    ua: 'На третю платформу прибув наш ранковий ____.',
+  },
+  PLANE: {
+    en: 'The silver ____ rose gracefully above the clouds.',
+    ua: 'Сріблястий ____ плавно піднявся над хмарами.',
+  },
+  TICKET: {
+    en: 'Please keep your boarding ____ ready at the gate.',
+    ua: 'Будь ласка, тримайте напоготові свій ____.',
+  },
+  BRIDGE: {
+    en: 'Lanterns lit the stone ____ across the river.',
+    ua: 'Ліхтарі освітлювали камʼяний ____ через річку.',
+  },
+  PASSPORT: {
+    en: 'The officer stamped her ____ at the border.',
+    ua: 'На кордоні прикордонник поставив штамп у ____.',
+  },
+  COMPASS: {
+    en: 'The hiker checked his brass ____ before turning north.',
+    ua: 'Перед поворотом на північ мандрівник звірив ____.',
+  },
+  LUGGAGE: {
+    en: 'She rolled her heavy ____ toward the departures hall.',
+    ua: 'Вона покотила у зал вильоту свій важкий багаж — ____.',
+  },
+  HARBOR: {
+    en: 'Fishing boats returned to the quiet ____ at dusk.',
+    ua: 'У сутінках човни повернулися у тиху гавань — ____.',
+  },
+  STATION: {
+    en: 'Passengers waited beneath the glass roof of the ____.',
+    ua: 'Під скляним дахом пасажири чекали: це головна ____.',
+  },
+  JOURNEY: {
+    en: 'Their autumn ____ across the Alps lasted two weeks.',
+    ua: 'Два тижні тривала їхня осіння ____ крізь Альпи.',
+  },
+  HORIZON: {
+    en: 'The orange sun dipped slowly below the ____.',
+    ua: 'Сонце повільно опустилося за далекий ____.',
+  },
+  CONCIERGE: {
+    en: 'The helpful ____ booked museum tickets for the guests.',
+    ua: 'Квитки до музею для гостей замовив привітний ____.',
+  },
+  // IT
+  CODE: {
+    en: 'She pushed clean, well-tested ____ to the repository.',
+    ua: 'Розробниця відправила у репозиторій чистий ____.',
+  },
+  BUG: {
+    en: 'A quick test revealed a subtle ____ in the loop.',
+    ua: 'Швидкий тест виявив у циклі підступну помилку — ____.',
+  },
+  SERVER: {
+    en: 'The backup ____ responded in under ten milliseconds.',
+    ua: 'За десять мілісекунд відповів резервний ____.',
+  },
+  CLOUD: {
+    en: 'All notes synced securely to the ____.',
+    ua: 'Усі нотатки безпечно збереглися у сервісі — ____.',
+  },
+  CACHE: {
+    en: 'Clearing the browser ____ fixed the stale layout.',
+    ua: 'Очищення памʼяті браузера виправило збій — це ____.',
+  },
+  SOCKET: {
+    en: 'The live game updates arrived over a Web ____.',
+    ua: 'Оновлення гри надходили через мережевий ____.',
+  },
+  QUERY: {
+    en: 'An index made the database ____ ten times faster.',
+    ua: 'Індекс у десять разів прискорив до бази даних ____.',
+  },
+  TOKEN: {
+    en: 'Each request carried a signed access ____.',
+    ua: 'Кожен запит містив підписаний маркер доступу — ____.',
+  },
+  DEPLOY: {
+    en: 'They waited for green tests before the final ____.',
+    ua: 'Команда дочекалася зелених тестів перед етапом ____.',
+  },
+  KERNEL: {
+    en: 'The operating system ____ manages memory and hardware.',
+    ua: 'Памʼяттю та залізом керує системне ____.',
+  },
+  DOCKER: {
+    en: 'They packaged the app inside a lightweight ____ container.',
+    ua: 'Застосунок запакували у легкий контейнер ____.',
+  },
+  BROWSER: {
+    en: 'Open the link in any modern web ____.',
+    ua: 'Відкрийте посилання у будь-якому сучасному веб-застосунку — ____.',
+  },
+  FIREWALL: {
+    en: 'A strict ____ blocked suspicious incoming traffic.',
+    ua: 'Підозрілий вхідний трафік заблокував надійний ____.',
+  },
+  NETWORK: {
+    en: 'Sensors connected through a secure office ____.',
+    ua: 'Датчики працювали через захищену офісну систему — ____.',
+  },
+  RUNTIME: {
+    en: 'The script executes inside a sandboxed ____.',
+    ua: 'Скрипт виконується в ізольованому середовищі — ____.',
+  },
+  // Science
+  ATOM: {
+    en: 'Every chemical element is built from a unique type of ____.',
+    ua: 'Кожен хімічний елемент утворює неповторний ____.',
+  },
+  ORBIT: {
+    en: 'The silver satellite entered a stable ____ around Mars.',
+    ua: 'Супутник вийшов на стабільну траєкторію — ____.',
+  },
+  GALAXY: {
+    en: 'Millions of stars swirl inside a spiral ____.',
+    ua: 'Мільйони зір кружляють у спіральній системі — ____.',
+  },
+  PHOTON: {
+    en: 'Light travels across space as a tiny ____ of energy.',
+    ua: 'Світло мандрує космосом як частинка енергії — ____.',
+  },
+  QUANTUM: {
+    en: 'The lecture introduced ____ physics with clear diagrams.',
+    ua: 'Лекція пояснила закони фізики мікросвіту: рівень ____.',
+  },
+  ECLIPSE: {
+    en: 'Crowds gathered outside to watch the solar ____.',
+    ua: 'Люди вийшли надвір, щоб побачити сонячне ____.',
+  },
+  NEBULA: {
+    en: 'Telescopes captured a glowing pink ____ deep in space.',
+    ua: 'Телескопи зафіксували сяйливу рожеву хмару — ____.',
+  },
+  GRAVITY: {
+    en: 'Earth’s ____ keeps the moon circling our sky.',
+    ua: 'Місяць утримує на орбіті земна сила — ____.',
+  },
+  NUCLEUS: {
+    en: 'Protons and neutrons form the dense atomic ____.',
+    ua: 'Протони й нейтрони утворюють щільне ____.',
+  },
+  MOLECULE: {
+    en: 'Two hydrogen atoms bind with oxygen to form a water ____.',
+    ua: 'Два атоми водню й кисень утворюють воду — ____.',
+  },
+  SPECTRUM: {
+    en: 'The glass prism split white light into a bright ____.',
+    ua: 'Призма розклала білий промінь на яскравий ____.',
+  },
+  TURBINE: {
+    en: 'Steam spun the brass ____ inside the generator hall.',
+    ua: 'Пара обертала у генераторній залі пристрій — ____.',
+  },
+  // Business
+  BUDGET: {
+    en: 'The team trimmed travel costs to stay within ____.',
+    ua: 'Щоб утриматись у рамках фінансів, скоротили витрати — ____.',
+  },
+  PROFIT: {
+    en: 'Strong holiday demand boosted quarterly ____ sharply.',
+    ua: 'Святковий попит різко підвищив квартальний ____.',
+  },
+  INVOICE: {
+    en: 'Please attach the signed ____ for accounting.',
+    ua: 'Для бухгалтерії додайте підписаний документ — ____.',
+  },
+  STARTUP: {
+    en: 'The young ____ pitched its prototype to local angels.',
+    ua: 'Інвесторам представив свій прототип молодий ____.',
+  },
+  REVENUE: {
+    en: 'Annual ____ grew faster after launching the mobile app.',
+    ua: 'Після релізу застосунку швидко зріс річний ____.',
+  },
+  EQUITY: {
+    en: 'Founders shared early ____ with the core engineers.',
+    ua: 'Засновники поділили з командою частку капіталу — ____.',
+  },
+  DIVIDEND: {
+    en: 'Each shareholder received an annual ____ in April.',
+    ua: 'У квітні кожен акціонер отримав виплату — ____.',
+  },
+  MERCHANT: {
+    en: 'A careful ____ inspected the silk shipment at dawn.',
+    ua: 'На світанку партію шовку оглянув досвідчений ____.',
+  },
+  // Food
+  APPLE: {
+    en: 'She sliced a crisp red ____ for the morning snack.',
+    ua: 'До сніданку вона нарізала хрумке червоне ____.',
+  },
+  BREAD: {
+    en: 'The bakery smelled of warm sourdough ____.',
+    ua: 'У пекарні пахло теплим свіжим випеченим продуктом — ____.',
+  },
+  COFFEE: {
+    en: 'He poured a cup of hot ____ before reading the paper.',
+    ua: 'Перед читанням газети він налив гарячий напій — ____.',
+  },
+  HONEY: {
+    en: 'Golden ____ drizzled slowly over the oatmeal.',
+    ua: 'Повільно стікав по каші золотистий ____.',
+  },
+  SALMON: {
+    en: 'Grilled ____ with lemon made a quick healthy dinner.',
+    ua: 'Смачною вечерею став запечений з лимоном ____.',
+  },
+  GARLIC: {
+    en: 'Roast the ____ until it turns soft and sweet.',
+    ua: 'Запікайте до мʼякості духмяний ____.',
+  },
+  CARAMEL: {
+    en: 'Warm ____ covered the baked apple tart.',
+    ua: 'Яблучний тарт вкрила тепла золота ____.',
+  },
+  CINNAMON: {
+    en: 'The winter buns smelled sweetly of ____.',
+    ua: 'Зимові булочки ніжно пахли пряністю — ____.',
+  },
+  TRUFFLE: {
+    en: 'The chef grated rare black ____ over the risotto.',
+    ua: 'Над різото кухар натер рідкісний ____.',
+  },
+  // Nature
+  EAGLE: {
+    en: 'A golden ____ soared quietly above the canyon.',
+    ua: 'Високо над каньйоном тихо ширяв ____.',
+  },
+  FOREST: {
+    en: 'Sunlight filtered gently through the misty pine ____.',
+    ua: 'Крізь туманний сосновий ____ пробивалося сонце.',
+  },
+  GLACIER: {
+    en: 'The ancient ____ carved a wide blue valley.',
+    ua: 'Широку блакитну долину виточив давній ____.',
+  },
+  CANYON: {
+    en: 'Echoes traveled cleanly across the red stone ____.',
+    ua: 'Червоним камінням дзвінко котилась луна — це ____.',
+  },
+  WILLOW: {
+    en: 'A weeping ____ leaned over the calm pond.',
+    ua: 'Над тихим ставом схилилася плакуча ____.',
+  },
+  PRAIRIE: {
+    en: 'Tall golden grass rippled across the wide ____.',
+    ua: 'Широкою рівниною хвилювалися трави — це ____.',
+  },
+  AVALANCHE: {
+    en: 'Warning bells sounded before the snowy ____ rolled down.',
+    ua: 'Пролунав сигнал тривоги, коли з гір зійшла ____.',
+  },
+  RAINBOW: {
+    en: 'After the shower, a bright ____ arched over the hill.',
+    ua: 'Після зливи над пагорбом засяяла ____.',
+  },
+  VOLCANO: {
+    en: 'A thin column of smoke drifted above the dormant ____.',
+    ua: 'Над верхівкою піднімався дим: там спить ____.',
+  },
+  // Medicine
+  DOCTOR: {
+    en: 'The kind ____ listened carefully before checking the chart.',
+    ua: 'Уважний ____ вислухав скарги перед оглядом.',
+  },
+  NURSE: {
+    en: 'The calm ____ prepared the bandage and warm tea.',
+    ua: 'Спокійна ____ підготувала бинт і теплий чай.',
+  },
+  VACCINE: {
+    en: 'Researchers developed a safe seasonal ____.',
+    ua: 'Науковці створили безпечний засіб профілактики — ____.',
+  },
+  IMMUNITY: {
+    en: 'Good sleep and nutrition support strong ____.',
+    ua: 'Здоровий сон і харчування зміцнюють ____.',
+  },
+  PHARMACY: {
+    en: 'We picked up the prescription at the corner ____.',
+    ua: 'Ліки за рецептом ми купили на розі — там є ____.',
+  },
+  FRACTURE: {
+    en: 'An X-ray confirmed a small wrist ____.',
+    ua: 'Рентген показав невелике ушкодження кістки — ____.',
+  },
+  BANDAGE: {
+    en: 'She wrapped the clean white ____ gently around the ankle.',
+    ua: 'Навколо щиколотки акуратно наклали чистий ____.',
+  },
+  SCALPEL: {
+    en: 'The surgeon requested a sterile ____ in the bright room.',
+    ua: 'Під час операції хірург попросив стерильний ____.',
+  },
+  VITAMIN: {
+    en: 'Fresh oranges are rich in natural ____ C.',
+    ua: 'Свіжі апельсини багаті на корисний ____.',
+  },
+  THERAPY: {
+    en: 'Daily physical ____ restored movement to his shoulder.',
+    ua: 'Щоденне відновлення повернуло рухливість — це ____.',
+  },
+  // Art
+  CANVAS: {
+    en: 'The painter stretched fresh linen ____ over the frame.',
+    ua: 'Художник натягнув на раму лляне ____.',
+  },
+  PALETTE: {
+    en: 'Her wooden ____ held cobalt, ochre, and ivory paint.',
+    ua: 'На деревʼяній дощечці сяяли фарби — це ____.',
+  },
+  PORTRAIT: {
+    en: 'The gallery displayed a glowing oil ____ from 1890.',
+    ua: 'У залі висів старовинний олійний ____.',
+  },
+  SYMPHONY: {
+    en: 'The orchestra rehearsed the final movement of the ____.',
+    ua: 'Оркестр репетирував фінальну частину твору — ____.',
+  },
+  BAROQUE: {
+    en: 'Golden curves define the grand ____ ceiling.',
+    ua: 'Пишними золотими візерунками славиться стиль ____.',
+  },
+  FRESCO: {
+    en: 'Sunlight lit the restored ____ on the plaster wall.',
+    ua: 'Сонце освітило давній розпис на стіні — ____.',
+  },
+  VIOLIN: {
+    en: 'A warm ____ solo opened the evening concert.',
+    ua: 'Вечірній концерт відкрило тепле соло інструмента — ____.',
+  },
+  GALLERY: {
+    en: 'Visitors strolled quietly through the sculpture ____.',
+    ua: 'Відвідувачі тихо проходили залами: це ____.',
+  },
+  SCULPTOR: {
+    en: 'The ____ shaped pale marble into a soaring bird.',
+    ua: 'З білого мармуру птаха вирізьбив ____.',
+  },
+  // History
+  EMPIRE: {
+    en: 'Trade roads linked distant cities across the vast ____.',
+    ua: 'Торгові шляхи єднали міста великої держави — ____.',
+  },
+  CASTLE: {
+    en: 'Stone towers guarded the hilltop ____ for centuries.',
+    ua: 'Століттями пагорб боронив камʼяний ____.',
+  },
+  KNIGHT: {
+    en: 'A loyal ____ carried the silver banner at dawn.',
+    ua: 'Срібне знамено на світанку ніс вірний ____.',
+  },
+  PAPYRUS: {
+    en: 'Ancient scribes wrote tax records on rolled ____.',
+    ua: 'Давні писарі вели записи на сувої — ____.',
+  },
+  CHALICE: {
+    en: 'Archaeologists uncovered a gilded ____ inside the vault.',
+    ua: 'Археологи знайшли у скарбниці позолочений ____.',
+  },
+  SCEPTER: {
+    en: 'The royal ____ rested on a velvet cushion.',
+    ua: 'На оксамитовій подушці лежав символ влади — ____.',
+  },
+  PHARAOH: {
+    en: 'Builders raised the sandstone monument for the ____.',
+    ua: 'Монумент із пісковику звели для правителя — ____.',
+  },
+  DYNASTY: {
+    en: 'One noble ____ ruled the northern valley for generations.',
+    ua: 'Кілька поколінь долиною правила одна ____.',
+  },
+  CRUSADE: {
+    en: 'Chronicles recorded the arduous medieval ____.',
+    ua: 'Середньовічні хроніки описували тривалий ____.',
+  },
+  // Emotions
+  EMPATHY: {
+    en: 'True ____ helps friends feel heard without judgment.',
+    ua: 'Щиро підтримати друзів допомагає ____.',
+  },
+  SERENITY: {
+    en: 'Evening mist brought deep ____ to the garden.',
+    ua: 'Вечірній туман приніс у сад глибокий ____.',
+  },
+  OPTIMISM: {
+    en: 'Her quiet ____ lifted the whole crew during the storm.',
+    ua: 'Під час бурі команду підбадьорив її ____.',
+  },
+  ECSTASY: {
+    en: 'The crowd cheered in pure ____ after the final note.',
+    ua: 'Після фінального акорду залу охопив ____.',
+  },
+  REMORSE: {
+    en: 'He apologized sincerely, filled with genuine ____.',
+    ua: 'Він щиро вибачився, бо відчував ____.',
+  },
+  COURAGE: {
+    en: 'Speaking the truth calmly requires real ____.',
+    ua: 'Щоб спокійно сказати правду, потрібна ____.',
+  },
+  DELIGHT: {
+    en: 'The children opened the parcel with sparkling ____.',
+    ua: 'Із сяйливими очима діти відчували чистий ____.',
+  },
+  // Sport
+  MARATHON: {
+    en: 'Thousands of runners lined up for the city ____.',
+    ua: 'Тисячі бігунів вийшли на старт забігу — ____.',
+  },
+  BIATHLON: {
+    en: 'Accurate shooting decides the winter ____ race.',
+    ua: 'Влучна стрільба вирішує перемогу у виді спорту — ____.',
+  },
+  TROPHY: {
+    en: 'The captain lifted the silver ____ above her head.',
+    ua: 'Капітан високо підняла срібний ____.',
+  },
+  STADIUM: {
+    en: 'Lights illuminated the packed ____ before kickoff.',
+    ua: 'Перед початком матчу прожектори освітили ____.',
+  },
+  TEAMMATE: {
+    en: 'She passed the ball smoothly to an open ____.',
+    ua: 'Вона точно віддала пас гравцю своєї команди — ____.',
+  },
+  OARSMAN: {
+    en: 'Every ____ pulled in perfect rhythm across the river.',
+    ua: 'Ритмічно працював на річці кожен ____.',
+  },
+  REFEREE: {
+    en: 'The ____ blew the whistle to begin overtime.',
+    ua: 'Свистком початок овертайму оголосив ____.',
+  },
+  ENDURANCE: {
+    en: 'Long mountain climbs test both focus and ____.',
+    ua: 'Тривалі підйоми випробовують силу волі й ____.',
+  },
+  // Expert C2
+  ABYSS: {
+    en: 'The diver shone a lamp into the dark ocean ____.',
+    ua: 'Водолаз посвітив ліхтарем у темну океанську безодню — ____.',
+  },
+  AXIOM: {
+    en: 'Equality is treated as a fundamental ____ in mathematics.',
+    ua: 'У математиці це вважають базовою істиною — ____.',
+  },
+  BASTION: {
+    en: 'The stone fortress stood as a ____ against winter storms.',
+    ua: 'Камʼяна фортеця стояла як неприступний ____.',
+  },
+  BREVITY: {
+    en: 'Readers admired the clarity and ____ of her essay.',
+    ua: 'Читачі високо оцінили ясність і точність: ____.',
+  },
+  CIPHER: {
+    en: 'The spy decoded the brass ____ hidden in the book.',
+    ua: 'Шпигун розкодував захований у книзі код — ____.',
+  },
+  ENIGMA: {
+    en: 'How the ancient clock survived remains an ____.',
+    ua: 'Як зберігся давній годинник — досі справжня ____.',
+  },
+  EPHEMERAL: {
+    en: 'Morning frost on windowpanes is bright yet ____.',
+    ua: 'Ранковий іній на шибках красивий, проте недовгий: ____.',
+  },
+  ERUDITE: {
+    en: 'Her ____ commentary illuminated every page of the text.',
+    ua: 'Її глибокі знання вражали на кожній сторінці: ____.',
+  },
+  LACONIC: {
+    en: 'He gave a ____ nod and returned straight to work.',
+    ua: 'Він стримано кивнув і пішов працювати — стиль «____».',
+  },
+  MYRIAD: {
+    en: 'A ____ of stars glittered above the silent observatory.',
+    ua: 'Над тихою обсерваторією сяяла безліч зір — ____.',
+  },
+  NADIR: {
+    en: 'Confidence reached its ____ before the remarkable comeback.',
+    ua: 'Перед підйомом довіра досягла найнижчої точки — ____.',
+  },
+  PANACEA: {
+    en: 'No single policy works as a universal ____.',
+    ua: 'Жодне рішення не працює як універсальний засіб — ____.',
+  },
+  PARADIGM: {
+    en: 'The discovery sparked a bold new scientific ____.',
+    ua: 'Відкриття породило нову наукову модель — ____.',
+  },
+  PARADOX: {
+    en: 'Standing still while moving fast felt like a ____.',
+    ua: 'Стояти на місці й швидко мчати — це справжній ____.',
+  },
+  PRISTINE: {
+    en: 'Fresh snowfall kept the mountain ridge completely ____.',
+    ua: 'Свіжий сніг залишив гірський хребет чистим: ____.',
+  },
+  SUBLIME: {
+    en: 'The choir filled the cathedral with ____ harmony.',
+    ua: 'Хор сповнив собор дивовижною гармонією: ____.',
+  },
+  SYNERGY: {
+    en: 'Clear roles created genuine ____ across both teams.',
+    ua: 'Чіткий розподіл ролей породив спільну силу — ____.',
+  },
+  TRANQUIL: {
+    en: 'The lake remained ____ under the pale silver moon.',
+    ua: 'Під срібним місяцем озеро було тихим: ____.',
+  },
+  ZENITH: {
+    en: 'By midday the bright sun reached its ____.',
+    ua: 'Опівдні яскраве сонце досягло вершини — ____.',
+  },
+  ZEPHYR: {
+    en: 'A gentle ____ rustled the paper lanterns.',
+    ua: 'Паперові ліхтарики зашелестіли: подув лагідний ____.',
+  },
+  ELOQUENT: {
+    en: 'The speaker delivered an ____ address that hushed the hall.',
+    ua: 'Промова вразила зал переконливістю: оратор ____.',
+  },
+  CHRONICLE: {
+    en: 'The leather-bound ____ preserved three centuries of legends.',
+    ua: 'Три століття легенд зберегла давня ____.',
+  },
+  CITADEL: {
+    en: 'Above the foggy harbor rose the ancient ____.',
+    ua: 'Над туманною гаванню височіла неприступна ____.',
+  },
+  CHIVALRY: {
+    en: 'Old ballads celebrated honor, mercy, and ____.',
+    ua: 'Давні балади оспівували честь і шляхетність — ____.',
+  },
+  HEGEMONY: {
+    en: 'Historians debated the maritime ____ of the republic.',
+    ua: 'Історики сперечалися про панування на морі — ____.',
+  },
 };
 
-export function getWordContextSentence(word: VocabWord, masked: boolean): string {
+const TRACK_TEMPLATES: Record<VocabTrack, ContextPair> = {
+  A1: {
+    en: 'Look closely at the ____ in the sunlit workshop.',
+    ua: 'Поглянь уважно: у сонячній майстерні є «____».',
+  },
+  A2: {
+    en: 'During the afternoon walk, we noticed the ____.',
+    ua: 'Під час денної прогулянки ми помітили «____».',
+  },
+  B1: {
+    en: 'In daily conversation, people often mention the ____.',
+    ua: 'У повсякденній розмові люди часто згадують «____».',
+  },
+  B2: {
+    en: 'The detailed report clearly highlighted the ____.',
+    ua: 'У докладному звіті чітко відзначили поняття «____».',
+  },
+  C1: {
+    en: 'The keynote essay examined the subtle role of ____.',
+    ua: 'Головний нарис досліджував тонке значення поняття «____».',
+  },
+  XMAS: {
+    en: 'On Christmas Eve, the warm room was filled with ____.',
+    ua: 'У Святвечір затишна кімната наповнилась атмосферою «____».',
+  },
+  IT: {
+    en: 'The developer carefully configured the ____ before release.',
+    ua: 'Перед релізом розробник уважно налаштував «____».',
+  },
+  TRAVEL: {
+    en: 'Every traveler remembers seeing the ____ along the route.',
+    ua: 'Кожен мандрівник запамʼятовує на маршруті «____».',
+  },
+  SCIENCE: {
+    en: 'In the observatory notebook, she measured the ____ carefully.',
+    ua: 'У зошиті обсерваторії ретельно виміряли «____».',
+  },
+  BUSINESS: {
+    en: 'During the briefing, the team reviewed the ____ together.',
+    ua: 'На нараді команда разом переглянула «____».',
+  },
+  FOOD: {
+    en: 'The chef seasoned the fresh ____ right before serving.',
+    ua: 'Просто перед подачею кухар приготував «____».',
+  },
+  NATURE: {
+    en: 'At dawn, explorers spotted the ____ beyond the ridge.',
+    ua: 'На світанку за хребтом дослідники помітили «____».',
+  },
+  MEDICINE: {
+    en: 'In the clinic, the doctor explained the role of ____.',
+    ua: 'У клініці лікар детально пояснив значення «____».',
+  },
+  ART: {
+    en: 'At the museum exhibition, visitors admired the ____.',
+    ua: 'На музейній виставці відвідувачі милувалися «____».',
+  },
+  HISTORY: {
+    en: 'Chroniclers recorded the story of the ancient ____.',
+    ua: 'Літописці зберегли в хроніках оповідь про «____».',
+  },
+  EMOTIONS: {
+    en: 'Through every word of the letter shone genuine ____.',
+    ua: 'У кожному рядку листа відчувалось справжнє «____».',
+  },
+  SPORT: {
+    en: 'The crowd cheered as the arena focused on the ____.',
+    ua: 'Уся арена вибухнула оплесками: у центрі уваги «____».',
+  },
+  EXPERT: {
+    en: 'Her monograph explored the true nuance of ____.',
+    ua: 'У монографії розкрито глибокий відтінок поняття «____».',
+  },
+};
+
+export function getWordContextPair(word: VocabWord, masked: boolean): ContextPair {
   const w = word.en.toUpperCase();
-  let template = OVERRIDES[w];
+  let template: ContextPair | undefined = OVERRIDES[w];
 
   if (!template) {
     if (VERBS.has(w)) {
-      template = 'They chose to ____ with calm precision and skill.';
+      template = {
+        en: 'They chose to ____ with calm precision and skill.',
+        ua: 'Вони вирішили діяти впевнено й майстерно: «____».',
+      };
     } else if (ADJS.has(w)) {
-      template = 'Everyone remarked how genuinely ____ the moment felt.';
-    } else if (word.track === 'XMAS') {
-      template = 'On Christmas Eve, the warm room was filled with ____.';
-    } else if (word.track === 'IT') {
-      template = 'The developer carefully configured the ____ before release.';
-    } else if (word.track === 'TRAVEL') {
-      template = 'Every traveler remembers seeing the ____ along the route.';
-    } else if (word.track === 'SCIENCE') {
-      template = 'In the observatory notebook, she measured the ____ carefully.';
-    } else if (word.track === 'BUSINESS') {
-      template = 'During the briefing, the team reviewed the ____ together.';
-    } else if (word.track === 'FOOD') {
-      template = 'The chef seasoned the fresh ____ right before serving.';
-    } else if (word.track === 'NATURE') {
-      template = 'At dawn, explorers spotted the ____ beyond the ridge.';
-    } else if (word.track === 'EXPERT' || word.track === 'C1' || word.track === 'B2') {
-      template = 'Her monograph explored the true nuance of ____.';
+      template = {
+        en: 'Everyone remarked how genuinely ____ the moment felt.',
+        ua: 'Усі відзначили, наскільки мить була «____».',
+      };
     } else {
-      template = 'Look closely at the ____ in the sunlit workshop.';
+      template = TRACK_TEMPLATES[word.track] ?? TRACK_TEMPLATES.A1;
     }
   }
 
-  return masked ? template : template.replace('____', w);
+  if (masked) return template;
+  return {
+    en: template.en.replace('____', w),
+    ua: template.ua.replace('____', word.ua),
+  };
+}
+
+export function getWordContextSentence(word: VocabWord, masked: boolean): string {
+  return getWordContextPair(word, masked).en;
 }

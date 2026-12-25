@@ -56,7 +56,7 @@ const TUTORIAL_SLIDES = [
   {
     emoji: '👑',
     title: '5. Режими навчання та Експерт 50+',
-    body: 'Окрім 5 глав кампанії, тренуй словник (1900+ слів!) у «СловоДрук» (Wordle), «Тренажері», «Зʼєднай пари», «Бліці» й «Адвенті» (пропущені дні можна пройти будь-коли). Після 50 рівнів відкриється режим Експерт із 4 унікальними скінами!',
+    body: 'Окрім 5 глав кампанії, тренуй словник (6000+ слів у 18 темах!) у «СловоДрук» (Wordle), «Тренажері», «Зʼєднай пари», «Бліці» й «Адвенті» (пропущені дні можна пройти будь-коли). Після 50 рівнів відкриється режим Експерт із 4 унікальними скінами!',
     visual: '50 рівнів → Цитадель Експертів (C2)',
   },
 ];
@@ -125,7 +125,7 @@ export function renderRulesScreen(
     </div>
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Бустери та підказки</span></p>
-      <div class="rule-row"><span class="rule-ico">💡</span><div><strong>Розумна підказка</strong><div class="rule-desc">Відкриває наступну літеру і підсвічує потрібну клавішу на полі.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">💡</span><div><strong>Розумна підказка</strong><div class="rule-desc">Відкриває наступну літеру, показує переклад і двомовне контекстне речення (EN + UA), а також підсвічує клавішу.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔩</span><div><strong>Дриль</strong><div class="rule-desc">Додає +1 запасний отвір у буфері (до 8).</div></div></div>
       <div class="rule-row"><span class="rule-ico">🧲</span><div><strong>Магніт</strong><div class="rule-desc">Витягує потрібну літеру навіть з-під пластин чи броні.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔨</span><div><strong>Молоток</strong><div class="rule-desc">Одразу розбиває будь-яку обрану пластину.</div></div></div>
@@ -137,8 +137,8 @@ export function renderRulesScreen(
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Режими гри та навчання</span></p>
       <div class="rule-row"><span class="rule-ico">🗺️</span><div><strong>Мапа глав (1–50)</strong><div class="rule-desc">5 оформлених глав із різними фонами, водяними знаками та Босами кожні 5 рівнів.</div></div></div>
-      <div class="rule-row"><span class="rule-ico">👑</span><div><strong>Режим Експерт (після 50 рівнів)</strong><div class="rule-desc">Цитадель із 400+ рідкісними словами C2, штрафом −25 оч. і 4 ексклюзивними скінами (на E3, E5, E10 та E15).</div></div></div>
-      <div class="rule-row"><span class="rule-ico">🔤</span><div><strong>СловоДрук (Wordle)</strong><div class="rule-desc">Вгадуй англійське слово на 5 або 6 літер за 6 спроб із підказками контексту й перекладу.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">👑</span><div><strong>Режим Експерт (після 50 рівнів)</strong><div class="rule-desc">Цитадель із 600+ рідкісними словами C2, штрафом −25 оч. і 4 ексклюзивними скінами (на E3, E5, E10 та E15).</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🔤</span><div><strong>СловоДрук (Wordle)</strong><div class="rule-desc">Вгадуй англійське слово на 5, 6 або 7 літер за 6 спроб із підказкою літери, двомовним контекстом (EN + UA) та кнопкою «Поділитись».</div></div></div>
       <div class="rule-row"><span class="rule-ico">🎓</span><div><strong>Тренажер слів</strong><div class="rule-desc">Вправляйся вставляти слова у речення (Cloze) та проходь експрес-тест на 10 слів.</div></div></div>
       <div class="rule-row"><span class="rule-ico">⏱️</span><div><strong>Бліц-друкарня (90 с)</strong><div class="rule-desc">Безперервні хвилі на швидкість: +4 с за слово і +5 с за кожну хвилю.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🎁</span><div><strong>Щоденний & Адвент (без втрати!)</strong><div class="rule-desc">Пропустив день або віконце? Відкривай будь-який пропущений виклик за 14 днів або зіграй святковий міні-рівень Адвенту!</div></div></div>

@@ -1130,13 +1130,26 @@ input {
   font-weight: 600;
   cursor: pointer;
 }
-.hero-play-btn {
+.hero-cta-row {
+  display: flex;
+  gap: 8px;
   width: 100%;
-  padding: 13px 16px;
-  font-size: 15.5px;
+}
+.hero-play-btn {
+  flex: 1.45;
+  padding: 13px 12px;
+  font-size: 14.5px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   border-radius: 13px;
+}
+.hero-wordle-btn {
+  flex: 1;
+  padding: 13px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 13px;
+  white-space: nowrap;
 }
 
 .hub-grid {
@@ -1351,12 +1364,36 @@ input {
   color: var(--ink-muted);
   line-height: 1.35;
 }
+.context-sentence-ua {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+  opacity: 0.92;
+}
+.context-line-en {
+  font-size: 11.5px;
+  line-height: 1.32;
+}
 .dict-context {
   margin-top: 3px;
   font-size: 11px;
   font-style: italic;
   color: var(--text-muted);
   line-height: 1.3;
+}
+.dict-context-ua {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.28;
+  opacity: 0.88;
+}
+.wordle-share-note {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #62d497;
+  font-weight: 600;
 }
 
 /* ---------- Clean Combo & Blitz Timer Badges ---------- */
@@ -1501,6 +1538,39 @@ input {
   padding: 2px 6px;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.hint-clue-banner {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(20, 15, 11, 0.95);
+  border: 1.5px solid #f0c96c;
+  color: #f6eedb;
+  font-size: 11px;
+  line-height: 1.32;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  z-index: 7;
+}
+.hint-clue-banner strong {
+  color: #f7dc88;
+  font-size: 11.5px;
+}
+.hint-clue-en {
+  margin-top: 2px;
+  font-style: italic;
+  color: #efe2c2;
+}
+.hint-clue-ua {
+  margin-top: 2px;
+  color: #d9caa4;
 }
 
 /* Illustrated Chapter Map */
@@ -1856,6 +1926,15 @@ input {
   font-family: var(--font-mono);
   font-weight: 800;
   font-size: 21px;
+}
+.wordle-tile.len-7 {
+  font-size: 16.5px;
+  border-radius: 6px;
+}
+@media (max-width: 400px) {
+  .wordle-tile.len-7 {
+    font-size: 14.5px;
+  }
 }
 .wordle-tile.w-filled {
   border-color: var(--brass-bright);

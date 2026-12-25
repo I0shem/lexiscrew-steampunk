@@ -1,7 +1,7 @@
-import { getWordContextSentence } from '../data/contextSentences';
+import { getWordContextPair } from '../data/contextSentences';
 import { isExpertUnlocked } from '../data/progression';
 import { persistSave, upsertDictionaryWord } from '../data/storage';
-import { TRACK_META, type SaveState, type VocabTrack, type VocabWord } from '../data/types';
+import { ALL_TRACKS, TRACK_META, type SaveState, type VocabTrack, type VocabWord } from '../data/types';
 import { ALL_WORDS, VOCABULARY, createRng, getQuizOptions, shuffleInPlace } from '../data/vocabulary';
 import { sfx } from '../audio/sfx';
 import { haptics } from '../audio/haptics';
@@ -110,14 +110,13 @@ export function renderTrainerScreen(
   const trackOpts: Array<'ALL' | 'MINE' | VocabTrack> = [
     'ALL',
     ...(dictCount >= 4 ? (['MINE'] as const) : []),
-    'A1', 'A2', 'B1', 'B2', 'C1', 'XMAS', 'IT', 'TRAVEL', 'SCIENCE', 'BUSINESS', 'FOOD', 'NATURE',
-    ...(expertOpen ? (['EXPERT'] as VocabTrack[]) : []),
+    ...ALL_TRACKS.filter((tk) => tk !== 'EXPERT' || expertOpen),
   ];
 
   let bodyHtml = '';
   if (state.tab === 'cloze') {
     const answered = state.clozeChosenId !== null;
-    const sentence = getWordContextSentence(state.clozeWord, !answered);
+    const ctxPair = getWordContextPair(state.clozeWord, !answered);
     bodyHtml = `
       <div class="brass-panel trainer-card">
         <div class="paper-top-meta" style="color:var(--text-muted);">
@@ -126,7 +125,8 @@ export function renderTrainerScreen(
         </div>
         <div class="quiz-word-box">
           <div style="font-size:12px;color:var(--ink-muted);margin-bottom:5px;">Переклад: <strong>${state.clozeWord.ua}</strong></div>
-          <div class="trainer-sentence">${sentence}</div>
+          <div class="trainer-sentence">🇬🇧 ${ctxPair.en}</div>
+          <div class="context-sentence-ua">🇺🇦 ${ctxPair.ua}</div>
         </div>
         <div class="quiz-options">
           ${state.clozeOptions
@@ -162,6 +162,7 @@ export function renderTrainerScreen(
   } else {
     const cur = state.sprintQueue[state.sprintIndex];
     const answered = state.sprintChosen !== null;
+    const ctxPair = getWordContextPair(cur, !answered);
     const pct = Math.round(((state.sprintIndex + (answered ? 1 : 0)) / state.sprintQueue.length) * 100);
     bodyHtml = `
       <div class="brass-panel trainer-card">
@@ -172,7 +173,8 @@ export function renderTrainerScreen(
         <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
         <div class="quiz-word-box">
           <strong>${cur.en}</strong>
-          <div class="context-sentence">${getWordContextSentence(cur, !answered)}</div>
+          <div class="context-sentence">🇬🇧 ${ctxPair.en}</div>
+          <div class="context-sentence-ua">🇺🇦 ${ctxPair.ua}</div>
         </div>
         <div class="quiz-options">
           ${state.sprintOptions

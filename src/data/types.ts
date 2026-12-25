@@ -17,7 +17,17 @@ export type VocabTrack =
   | 'BUSINESS'
   | 'FOOD'
   | 'NATURE'
+  | 'MEDICINE'
+  | 'ART'
+  | 'HISTORY'
+  | 'EMOTIONS'
+  | 'SPORT'
   | 'EXPERT';
+
+export const ALL_TRACKS: VocabTrack[] = [
+  'A1', 'A2', 'B1', 'B2', 'C1', 'XMAS', 'IT', 'TRAVEL', 'SCIENCE', 'BUSINESS',
+  'FOOD', 'NATURE', 'MEDICINE', 'ART', 'HISTORY', 'EMOTIONS', 'SPORT', 'EXPERT',
+];
 
 export type BoosterType = 'drill' | 'magnet' | 'hammer' | 'magnifier';
 
@@ -53,6 +63,7 @@ export interface ActiveWordState {
   slots: WordSlot[];
   completed: boolean;
   translationHintRevealed?: boolean;
+  hintContextRevealed?: boolean;
 }
 
 export type ScrewSpecial = 'none' | 'frosted' | 'padlock' | 'steam' | 'armored' | 'chained';
@@ -260,5 +271,10 @@ export const TRACK_META: Record<VocabTrack, { label: string; sub: string }> = {
   BUSINESS: { label: 'Бізнес', sub: 'Фінанси' },
   FOOD: { label: 'Їжа', sub: 'Кухня' },
   NATURE: { label: 'Природа', sub: 'Світ' },
+  MEDICINE: { label: '🩺 Медицина', sub: 'Здоровʼя' },
+  ART: { label: '🎭 Мистецтво', sub: 'Культура' },
+  HISTORY: { label: '🏛️ Історія', sub: 'Міфи' },
+  EMOTIONS: { label: '💬 Емоції', sub: 'Характер' },
+  SPORT: { label: '⚽ Спорт', sub: 'Рух' },
   EXPERT: { label: '👑 Експерт', sub: 'C2 Рідкісні' },
 };

@@ -1,16 +1,17 @@
-import { getWordContextSentence } from '../data/contextSentences';
+import { getWordContextPair } from '../data/contextSentences';
 import { getLocalDateKey, isExpertUnlocked } from '../data/progression';
 import { persistSave, upsertDictionaryWord } from '../data/storage';
-import { HINT_COST, TRACK_META, type SaveState, type VocabTrack, type VocabWord } from '../data/types';
+import { ALL_TRACKS, TRACK_META, type SaveState, type VocabTrack, type VocabWord } from '../data/types';
 import { ALL_WORDS, createRng, getWordlePool } from '../data/vocabulary';
 import { sfx } from '../audio/sfx';
 import { haptics } from '../audio/haptics';
 import { ICONS } from './icons';
 
 type LetterEval = 'correct' | 'present' | 'absent';
+export type WordleLength = 5 | 6 | 7;
 
 export interface WordleState {
-  length: 5 | 6;
+  length: WordleLength;
   track: 'ALL' | VocabTrack;
   isDaily: boolean;
   target: VocabWord;
@@ -21,12 +22,15 @@ export interface WordleState {
   status: 'playing' | 'won' | 'lost';
   contextShown: boolean;
   translationShown: boolean;
+  revealedLetterIndex: number | null;
   rewardGears: number;
   message: string;
   shakeRow: boolean;
+  shareFeedback: string;
 }
 
 const MAX_ATTEMPTS = 6;
+const WORDLE_LETTER_HINT_COST = 15;
 const KB_ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
   ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
@@ -36,7 +40,7 @@ const ALL_WORD_SET = new Set(ALL_WORDS.map((w) => w.en));
 
 export function createWordleState(
   save: SaveState,
-  length: 5 | 6 = 5,
+  length: WordleLength = 5,
   track: 'ALL' | VocabTrack = 'ALL',
   isDaily = false,
 ): WordleState {
@@ -49,7 +53,6 @@ export function createWordleState(
     target = pool[h % pool.length];
   } else {
     const rng = createRng(Date.now() ^ Math.floor(Math.random() * 999999));
-    // Slightly prefer words not yet mastered
     const unseen = pool.filter((w) => !save.dictionary[w.id]);
     const pickPool = unseen.length >= 12 ? unseen : pool;
     target = pickPool[Math.floor(rng() * pickPool.length)];
@@ -66,9 +69,11 @@ export function createWordleState(
     status: 'playing',
     contextShown: false,
     translationShown: false,
+    revealedLetterIndex: null,
     rewardGears: 0,
     message: '',
     shakeRow: false,
+    shareFeedback: '',
   };
 }
 
@@ -94,6 +99,39 @@ function evaluateGuess(guess: string, answer: string): LetterEval[] {
 
 function rankState(s: LetterEval): number {
   return s === 'correct' ? 3 : s === 'present' ? 2 : 1;
+}
+
+function buildShareText(state: WordleState): string {
+  const tries = state.status === 'won' ? `${state.guesses.length}/${MAX_ATTEMPTS}` : `X/${MAX_ATTEMPTS}`;
+  const header = `LexiScrew СловоДрук (${state.isDaily ? 'Слово дня' : `${state.length} літер`}) ${tries}`;
+  const rows = state.evals.map((row) =>
+    row.map((cell) => (cell === 'correct' ? '🟩' : cell === 'present' ? '🟨' : '⬛')).join(''),
+  );
+  return `${header}\n${rows.join('\n')}`;
+}
+
+async function copyShareText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback for restricted iframe contexts
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 export function applyWordleInput(
@@ -155,7 +193,10 @@ export function applyWordleInput(
 
     if (won) {
       state.status = 'won';
-      state.rewardGears = Math.max(20, 70 - (state.guesses.length - 1) * 10) + (state.isDaily ? 25 : 0);
+      state.rewardGears =
+        Math.max(20, 70 - (state.guesses.length - 1) * 10) +
+        (state.length === 7 ? 20 : state.length === 6 ? 10 : 0) +
+        (state.isDaily ? 25 : 0);
       save.gears += state.rewardGears;
       save.wordleWins += 1;
       save.wordlePlayed += 1;
@@ -200,14 +241,14 @@ export function renderWordleScreen(
   state: WordleState,
   callbacks: {
     onBack: () => void;
-    onRestart: (length: 5 | 6, track: 'ALL' | VocabTrack, isDaily: boolean) => void;
+    onRestart: (length: WordleLength, track: 'ALL' | VocabTrack, isDaily: boolean) => void;
     onRerender: () => void;
   },
 ): void {
   const expertOpen = isExpertUnlocked(save);
   const trackOpts: Array<'ALL' | VocabTrack> = [
-    'ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'XMAS', 'IT', 'TRAVEL', 'SCIENCE', 'BUSINESS', 'FOOD', 'NATURE',
-    ...(expertOpen ? (['EXPERT'] as VocabTrack[]) : []),
+    'ALL',
+    ...ALL_TRACKS.filter((tk) => tk !== 'EXPERT' || expertOpen),
   ];
 
   const rowsHtml: string[] = [];
@@ -219,6 +260,7 @@ export function renderWordleScreen(
     for (let c = 0; c < state.length; c++) {
       const ch = word[c] ?? '';
       const cls = ['wordle-tile'];
+      if (state.length === 7) cls.push('len-7');
       if (isSubmitted) cls.push(`w-${state.evals[r][c]}`);
       else if (ch) cls.push('w-filled');
       cells.push(`<div class="${cls.join(' ')}">${ch}</div>`);
@@ -227,8 +269,11 @@ export function renderWordleScreen(
   }
 
   const canFreeTranslate = state.guesses.length >= 2 || state.status !== 'playing';
-  const ctxSentence = getWordContextSentence(state.target, state.status === 'playing');
+  const ctxPair = getWordContextPair(state.target, state.status === 'playing');
+  const fullCtx = getWordContextPair(state.target, false);
   const todayDone = save.lastWordleDailyDate === getLocalDateKey();
+  const revealedChar = state.revealedLetterIndex !== null ? state.target.en[state.revealedLetterIndex] : null;
+  const maxGridWidth = state.length === 7 ? '366px' : state.length === 6 ? '348px' : '296px';
 
   container.innerHTML = `
     <div class="screen-header">
@@ -242,35 +287,44 @@ export function renderWordleScreen(
         <button id="w-daily" class="filter-pill ${state.isDaily ? 'active' : ''}">${todayDone ? '✓ ' : '📅 '}Слово дня</button>
         <button id="w-len-5" class="filter-pill ${!state.isDaily && state.length === 5 ? 'active' : ''}">5 літер</button>
         <button id="w-len-6" class="filter-pill ${!state.isDaily && state.length === 6 ? 'active' : ''}">6 літер</button>
+        <button id="w-len-7" class="filter-pill ${!state.isDaily && state.length === 7 ? 'active' : ''}">7 літер</button>
       </div>
       <select id="w-track" class="wordle-select" aria-label="Тема слів">
-        ${trackOpts.map((tk) => `<option value="${tk}" ${state.track === tk ? 'selected' : ''}>${tk === 'ALL' ? 'Усі теми' : TRACK_META[tk].label}</option>`).join('')}
+        ${trackOpts.map((tk) => `<option value="${tk}" ${state.track === tk ? 'selected' : ''}>${tk === 'ALL' ? `Усі теми (${ALL_WORDS.length})` : TRACK_META[tk].label}</option>`).join('')}
       </select>
     </div>
 
     <div class="wordle-hints-bar">
       <button id="w-hint-ctx" class="hint-btn-mini">📖 Контекст (безкошт.)</button>
-      <button id="w-hint-ua" class="hint-btn-mini">${state.translationShown ? '✓ Переклад відкрито' : canFreeTranslate ? '🇺🇦 Переклад (безкошт.)' : `🇺🇦 Переклад (${HINT_COST > 15 ? 10 : HINT_COST} ⚙)`}</button>
+      <button id="w-hint-letter" class="hint-btn-mini">${state.revealedLetterIndex !== null ? `✓ #${state.revealedLetterIndex + 1} «${revealedChar}»` : save.hints > 0 ? `💡 Літера (1 підк.)` : `💡 Літера (${WORDLE_LETTER_HINT_COST} ⚙)`}</button>
+      <button id="w-hint-ua" class="hint-btn-mini">${state.translationShown ? '✓ Переклад відкрито' : canFreeTranslate ? '🇺🇦 Переклад (безкошт.)' : '🇺🇦 Переклад (10 ⚙)'}</button>
       <span class="wordle-streak">🔥 ${save.wordleStreak}</span>
     </div>
 
-    ${state.contextShown || state.translationShown ? `
+    ${state.contextShown || state.translationShown || state.revealedLetterIndex !== null ? `
       <div class="wordle-clue-box">
-        ${state.contextShown ? `<div><em>${ctxSentence}</em></div>` : ''}
+        ${state.contextShown ? `
+          <div class="context-line-en">🇬🇧 <em>${ctxPair.en}</em></div>
+          <div class="context-sentence-ua">🇺🇦 ${ctxPair.ua}</div>
+        ` : ''}
+        ${state.revealedLetterIndex !== null ? `<div>💡 Літера <strong>#${state.revealedLetterIndex + 1}</strong>: <strong>«${revealedChar}»</strong></div>` : ''}
         ${state.translationShown ? `<div>Переклад: <strong>${state.target.ua}</strong></div>` : ''}
       </div>
     ` : ''}
 
     ${state.message ? `<div class="wordle-msg">${state.message}</div>` : ''}
 
-    <div class="wordle-grid" style="max-width:${state.length === 6 ? '348px' : '296px'};">${rowsHtml.join('')}</div>
+    <div class="wordle-grid" style="max-width:${maxGridWidth};">${rowsHtml.join('')}</div>
 
     ${state.status !== 'playing' ? `
       <div class="brass-panel wordle-result ${state.status === 'won' ? 'won' : 'lost'}">
         <strong>${state.status === 'won' ? `✦ Відгадано! +${state.rewardGears} ⚙ ✦` : 'Спроби вичерпано'}</strong>
         <div class="wordle-answer">${state.target.en} — <span>${state.target.ua}</span> <small>(${TRACK_META[state.target.track].label})</small></div>
-        <div class="dict-context">${getWordContextSentence(state.target, false)}</div>
+        <div class="dict-context">🇬🇧 ${fullCtx.en}</div>
+        <div class="dict-context-ua">🇺🇦 ${fullCtx.ua}</div>
+        ${state.shareFeedback ? `<div class="wordle-share-note">${state.shareFeedback}</div>` : ''}
         <div class="modal-actions-row" style="margin-top:6px;">
+          <button id="w-share" class="secondary-btn">📋 Поділитись</button>
           <button id="w-next" class="brass-btn">↻ Наступне слово</button>
           <button id="w-home" class="secondary-btn">До меню</button>
         </div>
@@ -296,6 +350,7 @@ export function renderWordleScreen(
   document.getElementById('w-daily')!.onclick = () => callbacks.onRestart(5, 'ALL', true);
   document.getElementById('w-len-5')!.onclick = () => callbacks.onRestart(5, state.track, false);
   document.getElementById('w-len-6')!.onclick = () => callbacks.onRestart(6, state.track, false);
+  document.getElementById('w-len-7')!.onclick = () => callbacks.onRestart(7, state.track, false);
   (document.getElementById('w-track') as HTMLSelectElement).onchange = (ev) => {
     const val = (ev.target as HTMLSelectElement).value as 'ALL' | VocabTrack;
     callbacks.onRestart(state.length, val, false);
@@ -303,6 +358,32 @@ export function renderWordleScreen(
   document.getElementById('w-hint-ctx')!.onclick = () => {
     state.contextShown = true;
     sfx.playHintChime();
+    callbacks.onRerender();
+  };
+  document.getElementById('w-hint-letter')!.onclick = () => {
+    if (state.status !== 'playing' || state.revealedLetterIndex !== null) return;
+    if (save.hints > 0) save.hints -= 1;
+    else if (save.gears >= WORDLE_LETTER_HINT_COST) save.gears -= WORDLE_LETTER_HINT_COST;
+    else {
+      state.message = `Потрібно ${WORDLE_LETTER_HINT_COST} ⚙ або 1 підказка.`;
+      sfx.playBlocked();
+      callbacks.onRerender();
+      return;
+    }
+    const solved = new Set<number>();
+    state.evals.forEach((row) => row.forEach((ev, idx) => { if (ev === 'correct') solved.add(idx); }));
+    let pickIdx = 0;
+    for (let i = 0; i < state.target.en.length; i++) {
+      if (!solved.has(i)) {
+        pickIdx = i;
+        break;
+      }
+    }
+    state.revealedLetterIndex = pickIdx;
+    state.translationShown = true;
+    persistSave(save);
+    sfx.playHintChime();
+    haptics.light();
     callbacks.onRerender();
   };
   document.getElementById('w-hint-ua')!.onclick = () => {
@@ -321,6 +402,11 @@ export function renderWordleScreen(
     sfx.playHintChime();
     callbacks.onRerender();
   };
+  document.getElementById('w-share')?.addEventListener('click', async () => {
+    const ok = await copyShareText(buildShareText(state));
+    state.shareFeedback = ok ? '✓ Сітку скопійовано в буфер обміну!' : 'Не вдалося скопіювати автоматично.';
+    callbacks.onRerender();
+  });
   document.getElementById('w-next')?.addEventListener('click', () => callbacks.onRestart(state.length, state.track, false));
   document.getElementById('w-home')?.addEventListener('click', callbacks.onBack);
 

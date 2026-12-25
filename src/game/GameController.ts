@@ -21,6 +21,7 @@ import {
   type ThemeId,
   type VocabTrack,
 } from '../data/types';
+import { getWordContextPair } from '../data/contextSentences';
 import {
   getAdventDoorBlueprint,
   getBlitzWaveBlueprint,
@@ -83,6 +84,7 @@ export interface GameSnapshot {
   hammerArmed: boolean;
   magnifierSeconds: number;
   hintTargetScrewIndex: number | null;
+  activeHintClue: { en: string; ua: string; wordUa: string } | null;
   toast: { text: string; tone: 'neutral' | 'warn' | 'good' } | null;
   status: 'playing' | 'buffer_fail' | 'steam_fail' | 'cleared' | 'blitz_over';
   paused: boolean;
@@ -305,6 +307,7 @@ export class GameController {
         slots: toks.map((t) => ({ token: t, filled: false, isDigraph: isDigraphToken(t), permanentlyHinted: false, outOfOrder: false })),
         completed: false,
         translationHintRevealed: false,
+        hintContextRevealed: false,
       };
     });
 
@@ -912,7 +915,8 @@ export class GameController {
     const targetSlot =
       active.slots.find((sl) => !sl.filled && !sl.permanentlyHinted) ?? active.slots.find((sl) => !sl.filled);
     if (targetSlot) targetSlot.permanentlyHinted = true;
-    if (this.save.mode === 'EN_TO_UA') active.translationHintRevealed = true;
+    active.translationHintRevealed = true;
+    active.hintContextRevealed = true;
 
     let targetScrew: ActiveScrew | null = null;
     if (targetSlot) {
@@ -948,9 +952,9 @@ export class GameController {
     haptics.light();
     if (targetScrew) this.spawnBurst(targetScrew.def.x, targetScrew.def.y, 12, '#ffda6b', 'star');
     this.showToast(
-      targetSlot ? `Підказка: шукай «${targetSlot.token}» (підсвічено)!` : 'Підказка активована!',
+      targetSlot ? `💡 «${targetSlot.token}» · ${active.word.ua}` : `💡 ${active.word.ua}`,
       'good',
-      2.6,
+      3.0,
     );
     this.emitSnapshot();
     return true;
@@ -1112,6 +1116,11 @@ export class GameController {
         if (s.def.special && s.def.special !== 'none') activeMechanicsSet.add(s.def.special);
       }
     }
+    const activeWord = this.words[this.activeWordIndex];
+    const activeHintClue =
+      activeWord && !activeWord.completed && activeWord.hintContextRevealed
+        ? { ...getWordContextPair(activeWord.word, true), wordUa: activeWord.word.ua }
+        : null;
     return {
       levelId: bp?.id ?? 1,
       title: bp?.title ?? '',
@@ -1135,6 +1144,7 @@ export class GameController {
       hammerArmed: this.hammerArmed,
       magnifierSeconds: Math.ceil(this.magnifierTimer),
       hintTargetScrewIndex: this.hintTimer > 0 ? this.hintTargetScrewIndex : null,
+      activeHintClue,
       toast: this.toast ? { text: this.toast.text, tone: this.toast.tone } : null,
       status: this.status,
       paused: this.paused,

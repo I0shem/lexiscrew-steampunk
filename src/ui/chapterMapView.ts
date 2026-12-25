@@ -1,12 +1,10 @@
 import { CHAPTERS, KEY_SKINS, PLATE_SKINS, getCampaignClearedCount, isExpertUnlocked } from '../data/progression';
 import { getLevelMeta } from '../data/levels';
-import { DIFFICULTY_META, EXPERT_UNLOCK_LEVELS, TRACK_META, type DifficultyId, type SaveState, type VocabTrack } from '../data/types';
+import { ALL_TRACKS, DIFFICULTY_META, EXPERT_UNLOCK_LEVELS, TRACK_META, type DifficultyId, type SaveState, type VocabTrack } from '../data/types';
 import { ICONS } from './icons';
 
 const DIFF_KEYS: DifficultyId[] = ['easy', 'normal', 'hard'];
-const TRACK_KEYS: VocabTrack[] = [
-  'A1', 'A2', 'B1', 'B2', 'C1', 'XMAS', 'IT', 'TRAVEL', 'SCIENCE', 'BUSINESS', 'FOOD', 'NATURE', 'EXPERT',
-];
+const TRACK_KEYS: VocabTrack[] = ALL_TRACKS;
 
 // Horizontal positions (%) for a scenic winding S-curve path down the chapter map
 const NODE_X_PERCENT = [22, 54, 78, 56, 26, 20, 52, 78, 52, 28];

@@ -1,5 +1,6 @@
 import './style.css';
 import {
+  ALL_TRACKS,
   BOOSTER_COST,
   BOOSTER_META,
   DIFFICULTY_META,
@@ -37,7 +38,7 @@ import {
   isExpertUnlocked,
   syncExpertSkinUnlocks,
 } from './data/progression';
-import { getWordContextSentence } from './data/contextSentences';
+import { getWordContextPair } from './data/contextSentences';
 import {
   addBoosterCharge,
   createDefaultSave,
@@ -133,9 +134,7 @@ interface MiniGameState {
 const THEME_KEYS: ThemeId[] = ['christmas', 'dark', 'light'];
 const SNOW_KEYS: SnowMode[] = ['on', 'auto', 'off'];
 const DIFF_KEYS: DifficultyId[] = ['easy', 'normal', 'hard'];
-const TRACK_KEYS: VocabTrack[] = [
-  'A1', 'A2', 'B1', 'B2', 'C1', 'XMAS', 'IT', 'TRAVEL', 'SCIENCE', 'BUSINESS', 'FOOD', 'NATURE', 'EXPERT',
-];
+const TRACK_KEYS: VocabTrack[] = ALL_TRACKS;
 const BOOSTER_KEYS: BoosterType[] = ['drill', 'magnet', 'hammer', 'magnifier'];
 
 const save: SaveState = loadSave();
@@ -160,6 +159,7 @@ let tutorialStep = 0;
 let tutorialResumeGame = false;
 let rulesTab: 'basics' | 'mechanics' | 'modes' = 'basics';
 let activeMechanicTipKey: string | null = null;
+let dismissedHintWordId: string | null = null;
 let resetArmed = false;
 let backupText = '';
 let backupNotice = '';
@@ -193,6 +193,7 @@ app.innerHTML = `
         <div class="board-wrap">
           <canvas id="board-canvas"></canvas>
           <div id="mech-tip-pill" class="mech-tip-pill hidden"></div>
+          <div id="hint-clue-banner" class="hint-clue-banner hidden"></div>
           <div id="hammer-banner" class="hammer-banner hidden">Обери пластину, щоб розбити молотком</div>
           <div id="board-toast" class="board-toast hidden"></div>
         </div>
@@ -221,6 +222,7 @@ const elGameCarriage = document.getElementById('game-carriage')!;
 const elBufferRack = document.getElementById('buffer-rack')!;
 const elBoardCanvas = document.getElementById('board-canvas') as HTMLCanvasElement;
 const elMechTip = document.getElementById('mech-tip-pill')!;
+const elHintClueBanner = document.getElementById('hint-clue-banner')!;
 const elHammerBanner = document.getElementById('hammer-banner')!;
 const elBoardToast = document.getElementById('board-toast')!;
 const elBoosterDock = document.getElementById('booster-dock')!;
@@ -500,6 +502,7 @@ function launchLevel(levelId: number): void {
   pauseOpen = false;
   settingsOpen = false;
   activeMechanicTipKey = null;
+  dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
   showScreen('game');
   gameController.startLevel(levelId, save.track, save.mode, save.difficulty);
@@ -517,6 +520,7 @@ function launchDaily(dateKey?: string): void {
   pauseOpen = false;
   settingsOpen = false;
   activeMechanicTipKey = null;
+  dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
   showScreen('game');
   gameController.startDailyChallenge(save.track, save.mode, save.difficulty, dateKey);
@@ -531,6 +535,7 @@ function launchAdventDoor(day: number): void {
   pauseOpen = false;
   settingsOpen = false;
   activeMechanicTipKey = null;
+  dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
   showScreen('game');
   gameController.startAdventDoor(day, save.mode);
@@ -545,6 +550,7 @@ function launchExpert(expertId: number): void {
   pauseOpen = false;
   settingsOpen = false;
   activeMechanicTipKey = null;
+  dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
   showScreen('game');
   gameController.startExpertLevel(expertId, save.mode);
@@ -559,6 +565,7 @@ function launchBlitz(): void {
   pauseOpen = false;
   settingsOpen = false;
   activeMechanicTipKey = null;
+  dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
   showScreen('game');
   gameController.startBlitz(save.track, save.mode);
@@ -622,9 +629,14 @@ function renderMenu(): void {
           ${expertOpen ? `👑 Експерт E${save.highestExpertLevel}` : `🔒 Експерт ${clearedCampaign}/${EXPERT_UNLOCK_LEVELS}`}
         </button>
       </div>
-      <button id="btn-hero-play" class="brass-btn hero-play-btn">
-        ▶ ГРАТИ — ${nextMeta.isBoss ? `БОС ${nextLvl} 👑` : `РІВЕНЬ ${nextLvl}`}
-      </button>
+      <div class="hero-cta-row">
+        <button id="btn-hero-play" class="brass-btn hero-play-btn">
+          ▶ ГРАТИ — ${nextMeta.isBoss ? `БОС ${nextLvl} 👑` : `РІВЕНЬ ${nextLvl}`}
+        </button>
+        <button id="btn-hero-wordle" class="secondary-btn hero-wordle-btn">
+          🔤 СловоДрук
+        </button>
+      </div>
     </div>
 
     <div class="hub-grid">
@@ -638,7 +650,7 @@ function renderMenu(): void {
         ${badges.wordle > 0 ? `<span class="notif-badge">1</span>` : ''}
         <span class="hub-card-icon">🔤</span>
         <strong>СловоДрук (Wordle)</strong>
-        <span>${save.wordleWins > 0 ? `Перемог: ${save.wordleWins} · 🔥 ${save.wordleStreak}` : '5/6 літер · Слово дня'}</span>
+        <span>${save.wordleWins > 0 ? `Перемог: ${save.wordleWins} · 🔥 ${save.wordleStreak}` : '5/6/7 літер · Слово дня'}</span>
       </button>
 
       <button id="nav-trainer" class="hub-card">
@@ -663,7 +675,7 @@ function renderMenu(): void {
       <button id="nav-dict" class="hub-card">
         <span class="hub-card-icon">📖</span>
         <strong>Мій Словник</strong>
-        <span>${dictCount}/${ALL_WORDS.length} · 13 тем</span>
+        <span>${dictCount}/${ALL_WORDS.length} · ${ALL_TRACKS.length} тем</span>
       </button>
 
       <button id="nav-trophies" class="hub-card">
@@ -699,6 +711,7 @@ function renderMenu(): void {
     }
   };
   document.getElementById('btn-hero-play')!.onclick = () => launchLevel(nextLvl);
+  document.getElementById('btn-hero-wordle')!.onclick = openWordle;
 
   document.getElementById('nav-map')!.onclick = () => showScreen('map');
   document.getElementById('nav-wordle')!.onclick = openWordle;
@@ -1235,7 +1248,11 @@ function renderGameHUD(snap: GameSnapshot): void {
     </div>
   `;
 
-  document.getElementById('btn-smart-hint')!.onclick = () => gameController.useHint();
+  document.getElementById('btn-smart-hint')!.onclick = () => {
+    dismissedHintWordId = null;
+    activeMechanicTipKey = null;
+    gameController.useHint();
+  };
 
   const sockets: string[] = [];
   for (let i = 0; i < snap.maxBufferSlots; i++) {
@@ -1244,16 +1261,28 @@ function renderGameHUD(snap: GameSnapshot): void {
   }
   elBufferRack.innerHTML = `<span class="buffer-label">Буфер ${snap.buffer.length}/${snap.maxBufferSlots}</span>${sockets.join('')}`;
 
-  if (activeMechanicTipKey && MECHANIC_TIPS[activeMechanicTipKey]) {
-    const tip = MECHANIC_TIPS[activeMechanicTipKey];
-    elMechTip.innerHTML = `<span><strong>${tip.icon} ${tip.title}:</strong> ${tip.desc}</span><button id="btn-dismiss-tip" class="mech-tip-close">✕</button>`;
-    elMechTip.classList.remove('hidden');
-    document.getElementById('btn-dismiss-tip')!.onclick = () => {
-      activeMechanicTipKey = null;
-      elMechTip.classList.add('hidden');
+  const curWordId = snap.words[snap.activeWordIndex]?.word.id ?? null;
+  if (snap.activeHintClue && dismissedHintWordId !== curWordId) {
+    elHintClueBanner.innerHTML = `<div><strong>💡 ${escapeHtml(snap.activeHintClue.wordUa)}</strong><div class="hint-clue-en">🇬🇧 ${escapeHtml(snap.activeHintClue.en)}</div><div class="hint-clue-ua">🇺🇦 ${escapeHtml(snap.activeHintClue.ua)}</div></div><button id="btn-dismiss-hint-clue" class="mech-tip-close" title="Сховати">✕</button>`;
+    elHintClueBanner.classList.remove('hidden');
+    elMechTip.classList.add('hidden');
+    document.getElementById('btn-dismiss-hint-clue')!.onclick = () => {
+      dismissedHintWordId = curWordId;
+      elHintClueBanner.classList.add('hidden');
     };
   } else {
-    elMechTip.classList.add('hidden');
+    elHintClueBanner.classList.add('hidden');
+    if (activeMechanicTipKey && MECHANIC_TIPS[activeMechanicTipKey]) {
+      const tip = MECHANIC_TIPS[activeMechanicTipKey];
+      elMechTip.innerHTML = `<span><strong>${tip.icon} ${tip.title}:</strong> ${tip.desc}</span><button id="btn-dismiss-tip" class="mech-tip-close">✕</button>`;
+      elMechTip.classList.remove('hidden');
+      document.getElementById('btn-dismiss-tip')!.onclick = () => {
+        activeMechanicTipKey = null;
+        elMechTip.classList.add('hidden');
+      };
+    } else {
+      elMechTip.classList.add('hidden');
+    }
   }
 
   elHammerBanner.classList.toggle('hidden', !snap.hammerArmed);
@@ -1622,7 +1651,7 @@ function renderQuizModal(): void {
   if (!quizState) return;
   const word = quizState.prepared.words[quizState.index];
   const answered = quizState.selectedOption !== null;
-  const contextLine = getWordContextSentence(word, !answered);
+  const ctxPair = getWordContextPair(word, !answered);
   const dots = quizState.results.map((r, i) => `<span class="quiz-dot ${i === quizState!.index && r === null ? 'active' : r === true ? 'ok' : r === false ? 'err' : ''}"></span>`).join('');
   elModalRoot.innerHTML = `
     <div id="modal-quiz" class="modal-backdrop"><div class="modal-card">
@@ -1631,7 +1660,8 @@ function renderQuizModal(): void {
       <div class="quiz-dots">${dots}</div>
       <div class="quiz-word-box">
         <strong>${word.en}</strong>
-        <div class="context-sentence">${escapeHtml(contextLine)}</div>
+        <div class="context-sentence">🇬🇧 ${escapeHtml(ctxPair.en)}</div>
+        <div class="context-sentence-ua">🇺🇦 ${escapeHtml(ctxPair.ua)}</div>
       </div>
       <div class="quiz-options">
         ${quizState.currentOptions.map((opt, idx) => {
@@ -1853,12 +1883,13 @@ function renderDictionary(): void {
           : shownList
               .map((entry) => {
                 const isUnlocked = 'unlocked' in entry ? entry.unlocked : true;
-                const ctx = getWordContextSentence({ id: entry.wordId, en: entry.en, ua: entry.ua, track: entry.track }, false);
+                const ctxPair = getWordContextPair({ id: entry.wordId, en: entry.en, ua: entry.ua, track: entry.track }, false);
                 return `<div class="dict-row ${isUnlocked ? '' : 'locked-row'}">
                   <div style="min-width:0;">
                     <div class="dict-word-en">${entry.en}</div>
                     <div class="dict-word-ua">${entry.ua}</div>
-                    <div class="dict-context">${escapeHtml(ctx)}</div>
+                    <div class="dict-context">🇬🇧 ${escapeHtml(ctxPair.en)}</div>
+                    <div class="dict-context-ua">🇺🇦 ${escapeHtml(ctxPair.ua)}</div>
                   </div>
                   <div class="dict-right">
                     <span class="dict-track">${TRACK_META[entry.track].label}${isUnlocked ? '' : ' · нове'}</span>
@@ -1989,4 +2020,17 @@ function renderMiniGame(): void {
   });
 }
 
-renderMenu();
+const urlMode = (new URLSearchParams(window.location.search).get('mode') || window.location.hash.replace(/^#/, '')).toLowerCase();
+if (urlMode === 'wordle') {
+  openWordle();
+} else if (urlMode === 'trainer') {
+  openTrainer();
+} else if (urlMode === 'map') {
+  showScreen('map');
+} else if (urlMode === 'daily') {
+  showScreen('daily');
+} else if (urlMode === 'rules') {
+  showScreen('rules');
+} else {
+  renderMenu();
+}

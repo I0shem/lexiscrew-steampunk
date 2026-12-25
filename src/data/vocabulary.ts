@@ -1,4 +1,5 @@
-import type { VocabTrack, VocabWord } from './types';
+import { ALL_TRACKS, type VocabTrack, type VocabWord } from './types';
+import { EXTRA_VOCAB_RAW } from './vocabExpansion';
 
 function mk(track: VocabTrack, pairs: ReadonlyArray<[string, string]>): VocabWord[] {
   const seen = new Set<string>();
@@ -12,7 +13,7 @@ function mk(track: VocabTrack, pairs: ReadonlyArray<[string, string]>): VocabWor
   return out;
 }
 
-export const VOCABULARY: Record<VocabTrack, VocabWord[]> = {
+const BASE_VOCABULARY: Partial<Record<VocabTrack, VocabWord[]>> = {
   A1: mk('A1', [
     ['SUN', 'Сонце'], ['MAP', 'Карта'], ['KEY', 'Ключ'], ['CUP', 'Чашка'], ['HAT', 'Капелюх'],
     ['CAT', 'Кіт'], ['DOG', 'Пес'], ['PEN', 'Ручка'], ['BUS', 'Автобус'], ['BED', 'Ліжко'],
@@ -520,7 +521,35 @@ export const VOCABULARY: Record<VocabTrack, VocabWord[]> = {
   ]),
 };
 
-export const ALL_WORDS: VocabWord[] = Object.values(VOCABULARY).flat();
+function mergeTrack(track: VocabTrack): VocabWord[] {
+  const base = BASE_VOCABULARY[track] ?? [];
+  const extra = mk(track, EXTRA_VOCAB_RAW[track] ?? []);
+  const seen = new Set<string>();
+  const out: VocabWord[] = [];
+  for (const w of base) {
+    if (!seen.has(w.en)) {
+      seen.add(w.en);
+      out.push(w);
+    }
+  }
+  for (const w of extra) {
+    if (!seen.has(w.en)) {
+      seen.add(w.en);
+      out.push(w);
+    }
+  }
+  return out;
+}
+
+export const VOCABULARY: Record<VocabTrack, VocabWord[]> = ALL_TRACKS.reduce(
+  (acc, track) => {
+    acc[track] = mergeTrack(track);
+    return acc;
+  },
+  {} as Record<VocabTrack, VocabWord[]>,
+);
+
+export const ALL_WORDS: VocabWord[] = ALL_TRACKS.flatMap((track) => VOCABULARY[track]);
 
 const DIGRAPHS = ['ING', 'TH', 'SH', 'CH', 'OO', 'EE', 'CK', 'EA', 'OR', 'ER', 'PH', 'QU'] as const;
 
@@ -556,7 +585,7 @@ export function isDigraphToken(token: string): boolean {
   return token.length > 1;
 }
 
-export function getWordlePool(length: 5 | 6, track: 'ALL' | VocabTrack): VocabWord[] {
+export function getWordlePool(length: 5 | 6 | 7, track: 'ALL' | VocabTrack): VocabWord[] {
   const src = track === 'ALL' ? ALL_WORDS : VOCABULARY[track];
   const seen = new Set<string>();
   const out: VocabWord[] = [];

@@ -1,14 +1,15 @@
-import type {
-  BoosterType,
-  DictionaryEntry,
-  DifficultyId,
-  KeySkinId,
-  PlateSkinId,
-  SaveState,
-  SnowMode,
-  ThemeId,
-  VocabTrack,
-  VocabWord,
+import {
+  ALL_TRACKS,
+  type BoosterType,
+  type DictionaryEntry,
+  type DifficultyId,
+  type KeySkinId,
+  type PlateSkinId,
+  type SaveState,
+  type SnowMode,
+  type ThemeId,
+  type VocabTrack,
+  type VocabWord,
 } from './types';
 
 const STORAGE_KEY = 'lexiscrew_steampunk_save_v4';
@@ -16,9 +17,6 @@ const LEGACY_KEYS = ['lexiscrew_steampunk_save_v3', 'lexiscrew_steampunk_save_v2
 
 const VALID_PLATES: PlateSkinId[] = ['default', 'stained', 'candy', 'copper', 'crystal', 'clockwork_gold', 'aurora'];
 const VALID_KEYS: KeySkinId[] = ['ivory', 'obsidian', 'royal_gold', 'festive', 'celestial', 'diamond'];
-const VALID_TRACKS: VocabTrack[] = [
-  'A1', 'A2', 'B1', 'B2', 'C1', 'XMAS', 'IT', 'TRAVEL', 'SCIENCE', 'BUSINESS', 'FOOD', 'NATURE', 'EXPERT',
-];
 
 export function createDefaultSave(): SaveState {
   return {
@@ -80,7 +78,7 @@ function isValidDifficulty(d: unknown): d is DifficultyId {
 }
 
 function isValidTrack(t: unknown): t is VocabTrack {
-  return typeof t === 'string' && VALID_TRACKS.includes(t as VocabTrack);
+  return typeof t === 'string' && ALL_TRACKS.includes(t as VocabTrack);
 }
 
 function clampNum(v: unknown, fb: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
