@@ -22,21 +22,17 @@ css = css
   .replace(/--font-mono:"IBM Plex Mono",\s*ui-monospace,\s*monospace/g, '--font-mono:ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace')
   .replace(/--font-ui:"Rubik",\s*system-ui,\s*-apple-system,\s*sans-serif/g, '--font-ui:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
 
-// Prefix custom properties with --lx- to avoid collisions in embedded viewers
-const vars = [
-  'accent-btn-a', 'accent-btn-b', 'accent-btn-ink',
-  'bg-deep', 'bg-grad-a', 'bg-grad-b', 'bg-header-a', 'bg-header-b', 'bg-panel-a', 'bg-panel-b', 'bg-well',
-  'border-brass', 'brass-bright', 'brass',
-  'danger-bg', 'danger',
-  'font-display', 'font-mono', 'font-ui',
-  'ink-muted', 'ink',
-  'paper-edge', 'paper',
-  'shadow-heavy', 'success-bg', 'success',
-  'text-light', 'text-muted',
-];
-const varRegex = new RegExp(`--(${vars.join('|')})(?![a-z0-9-])`, 'g');
-css = css.replace(varRegex, '--lx-$1');
-js = js.replace(varRegex, '--lx-$1');
+// Auto-discover all custom properties defined in compiled CSS and prefix with --lx-
+const foundVars = new Set();
+for (const m of css.matchAll(/--([a-z][a-z0-9-]*)\s*:/gi)) {
+  if (!m[1].startsWith('lx-')) foundVars.add(m[1]);
+}
+const sortedVars = [...foundVars].sort((a, b) => b.length - a.length);
+if (sortedVars.length > 0) {
+  const varRegex = new RegExp(`--(${sortedVars.join('|')})(?![a-z0-9-])`, 'g');
+  css = css.replace(varRegex, '--lx-$1');
+  js = js.replace(varRegex, '--lx-$1');
+}
 
 if (/<\/script/i.test(js)) {
   throw new Error('Found </script inside compiled JS bundle');
@@ -45,7 +41,6 @@ if (/https?:\/\//i.test(css) || /https?:\/\//i.test(js)) {
   throw new Error('Found external URL inside compiled CSS/JS bundle');
 }
 
-// Validate syntax as a classic inline script
 new Function(js);
 
 const html = `<!doctype html>
@@ -67,4 +62,4 @@ const html = `<!doctype html>
 
 fs.mkdirSync(path.dirname(outputPath), { recursive: true });
 fs.writeFileSync(outputPath, html, 'utf8');
-console.log(`Built standalone HTML: ${outputPath} (${Buffer.byteLength(html, 'utf8')} bytes)`);
+console.log(`Built standalone HTML: ${outputPath} (${Buffer.byteLength(html, 'utf8')} bytes, ${sortedVars.length} vars prefixed)`);

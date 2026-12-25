@@ -3,9 +3,16 @@ import {
   BOARD_WIDTH,
   BOOSTER_COST,
   HINT_COST,
+  SCORE_BUFFER_PENALTY,
+  SCORE_EXPERT_ORDER_PENALTY,
+  SCORE_ORDER_BASE,
+  SCORE_ORDER_PENALTY,
+  SCORE_ORDER_STEP,
+  SCORE_PERFECT_WORD_BONUS,
   WORD_COMPLETE_BONUS,
   type ActiveWordState,
   type BoosterType,
+  type ChapterThemeId,
   type DifficultyId,
   type GameMode,
   type PreparedLevel,
@@ -14,7 +21,14 @@ import {
   type ThemeId,
   type VocabTrack,
 } from '../data/types';
-import { getBlitzWaveBlueprint, getDailyChallengeBlueprint, getLevelBlueprint, prepareLevel } from '../data/levels';
+import {
+  getAdventDoorBlueprint,
+  getBlitzWaveBlueprint,
+  getDailyChallengeBlueprint,
+  getExpertLevelBlueprint,
+  getLevelBlueprint,
+  prepareLevel,
+} from '../data/levels';
 import { getCleanComboMultiplier, getLocalDateKey } from '../data/progression';
 import { addBoosterCharge, persistSave } from '../data/storage';
 import { isDigraphToken } from '../data/vocabulary';
@@ -32,9 +46,18 @@ export interface RunStats {
   moves: number;
   elapsedSec: number;
   usedRescue: boolean;
+  levelScore: number;
+  orderBonusTotal: number;
+  orderPenaltyTotal: number;
   blitzScore: number;
   blitzWords: number;
   blitzWaves: number;
+}
+
+export interface ScoreEvent {
+  delta: number;
+  reason: string;
+  seq: number;
 }
 
 export interface GameSnapshot {
@@ -42,6 +65,10 @@ export interface GameSnapshot {
   title: string;
   subtitle: string;
   isBoss: boolean;
+  isExpert: boolean;
+  chapterTheme?: ChapterThemeId;
+  adventDay?: number;
+  dailyDateKey?: string;
   runType: RunType;
   theme: ThemeId;
   difficulty: DifficultyId;
@@ -61,11 +88,17 @@ export interface GameSnapshot {
   paused: boolean;
   cleanStreak: number;
   cleanMultiplier: number;
+  levelScore: number;
+  orderBonusTotal: number;
+  orderPenaltyTotal: number;
+  orderStreak: number;
+  lastScoreEvent: ScoreEvent | null;
+  activeMechanics: string[];
   blitzTimeLeft: number;
   blitzScore: number;
   blitzWords: number;
   blitzWave: number;
-  wordCelebration: { en: string; ua: string; bonus: number; mult: number } | null;
+  wordCelebration: { en: string; ua: string; bonus: number; mult: number; perfectOrder?: boolean } | null;
   gears: number;
   hints: number;
   boosters: Record<BoosterType, number>;
@@ -87,6 +120,10 @@ export class GameController {
   private callbacks: GameControllerCallbacks;
 
   private runType: RunType = 'campaign';
+  private activeDailyDateKey: string | null = null;
+  private activeAdventDay: number | null = null;
+  private activeExpertId: number | null = null;
+
   private words: ActiveWordState[] = [];
   private activeWordIndex = 0;
   private buffer: BufferItem[] = [];
@@ -102,15 +139,23 @@ export class GameController {
   private hoveredScrewIndex: number | null = null;
 
   private toast: { text: string; tone: 'neutral' | 'warn' | 'good'; until: number } | null = null;
-  private wordCelebration: { en: string; ua: string; bonus: number; mult: number; until: number } | null = null;
+  private wordCelebration: { en: string; ua: string; bonus: number; mult: number; perfectOrder?: boolean; until: number } | null = null;
   private status: GameSnapshot['status'] = 'playing';
   private paused = false;
   private bufferStuckSince: number | null = null;
   private usedRescue = false;
 
-  // Clean-type combo & run stats
+  // Clean-type & Sequence-Order scoring
   private cleanStreak = 0;
   private wordBufferMistakes = 0;
+  private levelScore = 0;
+  private orderBonusTotal = 0;
+  private orderPenaltyTotal = 0;
+  private orderStreak = 0;
+  private wordOrderMistakes = 0;
+  private lastScoreEvent: { delta: number; reason: string; seq: number; until: number } | null = null;
+  private scoreEventSeq = 0;
+
   private movesCount = 0;
   private elapsedSec = 0;
 
@@ -149,17 +194,30 @@ export class GameController {
     this.renderer.resize(this.canvas);
   };
 
-  public startLevel(levelId: number, track: VocabTrack, mode: GameMode, difficulty: DifficultyId): void {
-    this.runType = 'campaign';
-    this.save.track = track;
-    this.save.mode = mode;
-    this.save.difficulty = difficulty;
-    persistSave(this.save);
+  private resetRunMetrics(): void {
     this.paused = false;
     this.movesCount = 0;
     this.elapsedSec = 0;
     this.cleanStreak = 0;
     this.wordBufferMistakes = 0;
+    this.levelScore = 0;
+    this.orderBonusTotal = 0;
+    this.orderPenaltyTotal = 0;
+    this.orderStreak = 0;
+    this.wordOrderMistakes = 0;
+    this.lastScoreEvent = null;
+  }
+
+  public startLevel(levelId: number, track: VocabTrack, mode: GameMode, difficulty: DifficultyId): void {
+    this.runType = 'campaign';
+    this.activeDailyDateKey = null;
+    this.activeAdventDay = null;
+    this.activeExpertId = null;
+    this.save.track = track;
+    this.save.mode = mode;
+    this.save.difficulty = difficulty;
+    persistSave(this.save);
+    this.resetRunMetrics();
 
     const blueprint = getLevelBlueprint(levelId, difficulty);
     this.runCounter += 1;
@@ -167,34 +225,58 @@ export class GameController {
     this.setupBoard(prepareLevel(blueprint, track, difficulty, seed, 'campaign'));
   }
 
-  public startDailyChallenge(track: VocabTrack, mode: GameMode, difficulty: DifficultyId): void {
+  public startDailyChallenge(track: VocabTrack, mode: GameMode, difficulty: DifficultyId, dateKey?: string): void {
+    const key = dateKey ?? getLocalDateKey();
     this.runType = 'daily';
+    this.activeDailyDateKey = key;
+    this.activeAdventDay = null;
+    this.activeExpertId = null;
     this.save.track = track;
     this.save.mode = mode;
     this.save.difficulty = difficulty;
     persistSave(this.save);
-    this.paused = false;
-    this.movesCount = 0;
-    this.elapsedSec = 0;
-    this.cleanStreak = 0;
-    this.wordBufferMistakes = 0;
-    const dateKey = getLocalDateKey();
-    const bp = getDailyChallengeBlueprint(dateKey, difficulty);
+    this.resetRunMetrics();
+    const bp = getDailyChallengeBlueprint(key, difficulty);
     let seed = 0;
-    for (let i = 0; i < dateKey.length; i++) seed = (seed * 31 + dateKey.charCodeAt(i)) >>> 0;
+    for (let i = 0; i < key.length; i++) seed = (seed * 31 + key.charCodeAt(i)) >>> 0;
     this.setupBoard(prepareLevel(bp, track, difficulty, seed + 17, 'daily'));
+  }
+
+  public startAdventDoor(day: number, mode: GameMode): void {
+    this.runType = 'advent';
+    this.activeDailyDateKey = null;
+    this.activeAdventDay = day;
+    this.activeExpertId = null;
+    this.save.mode = mode;
+    persistSave(this.save);
+    this.resetRunMetrics();
+    const bp = getAdventDoorBlueprint(day);
+    this.runCounter += 1;
+    this.setupBoard(prepareLevel(bp, 'XMAS', 'normal', day * 977 + this.runCounter * 19, 'advent'));
+  }
+
+  public startExpertLevel(expertId: number, mode: GameMode): void {
+    this.runType = 'expert';
+    this.activeDailyDateKey = null;
+    this.activeAdventDay = null;
+    this.activeExpertId = expertId;
+    this.save.mode = mode;
+    persistSave(this.save);
+    this.resetRunMetrics();
+    const bp = getExpertLevelBlueprint(expertId);
+    this.runCounter += 1;
+    this.setupBoard(prepareLevel(bp, 'EXPERT', 'hard', expertId * 3137 + this.runCounter * 23, 'expert'));
   }
 
   public startBlitz(track: VocabTrack, mode: GameMode): void {
     this.runType = 'blitz';
+    this.activeDailyDateKey = null;
+    this.activeAdventDay = null;
+    this.activeExpertId = null;
     this.save.track = track;
     this.save.mode = mode;
     persistSave(this.save);
-    this.paused = false;
-    this.movesCount = 0;
-    this.elapsedSec = 0;
-    this.cleanStreak = 0;
-    this.wordBufferMistakes = 0;
+    this.resetRunMetrics();
     this.blitzTimeLeft = 90;
     this.lastBlitzWholeSec = 90;
     this.blitzScore = 0;
@@ -220,7 +302,7 @@ export class GameController {
       return {
         word: w,
         tokens: toks,
-        slots: toks.map((t) => ({ token: t, filled: false, isDigraph: isDigraphToken(t), permanentlyHinted: false })),
+        slots: toks.map((t) => ({ token: t, filled: false, isDigraph: isDigraphToken(t), permanentlyHinted: false, outOfOrder: false })),
         completed: false,
         translationHintRevealed: false,
       };
@@ -295,7 +377,9 @@ export class GameController {
   public restartLevel(): void {
     if (!this.prepared) return;
     if (this.runType === 'blitz') this.startBlitz(this.save.track, this.save.mode);
-    else if (this.runType === 'daily') this.startDailyChallenge(this.save.track, this.save.mode, this.save.difficulty);
+    else if (this.runType === 'daily') this.startDailyChallenge(this.save.track, this.save.mode, this.save.difficulty, this.activeDailyDateKey ?? undefined);
+    else if (this.runType === 'advent' && this.activeAdventDay !== null) this.startAdventDoor(this.activeAdventDay, this.save.mode);
+    else if (this.runType === 'expert' && this.activeExpertId !== null) this.startExpertLevel(this.activeExpertId, this.save.mode);
     else this.startLevel(this.prepared.blueprint.id, this.save.track, this.save.mode, this.save.difficulty);
   }
 
@@ -399,6 +483,11 @@ export class GameController {
       needsEmit = true;
     }
 
+    if (this.lastScoreEvent && now > this.lastScoreEvent.until) {
+      this.lastScoreEvent = null;
+      needsEmit = true;
+    }
+
     if (this.status === 'playing' && this.buffer.length >= this.maxBufferSlots) {
       const activeWord = this.words[this.activeWordIndex];
       const hasClickableMatch = activeWord
@@ -446,9 +535,25 @@ export class GameController {
       moves: this.movesCount,
       elapsedSec: Math.round(this.elapsedSec),
       usedRescue: this.usedRescue,
+      levelScore: this.levelScore,
+      orderBonusTotal: this.orderBonusTotal,
+      orderPenaltyTotal: this.orderPenaltyTotal,
       blitzScore: this.blitzScore,
       blitzWords: this.blitzWords,
       blitzWaves: this.blitzWave,
+    };
+  }
+
+  private recordScoreDelta(delta: number, reason: string): void {
+    this.levelScore = Math.max(0, this.levelScore + delta);
+    if (delta > 0) this.orderBonusTotal += delta;
+    else this.orderPenaltyTotal += Math.abs(delta);
+    this.scoreEventSeq += 1;
+    this.lastScoreEvent = {
+      delta,
+      reason,
+      seq: this.scoreEventSeq,
+      until: performance.now() + 1450,
     };
   }
 
@@ -462,6 +567,7 @@ export class GameController {
     this.renderer.render({
       board: this.board,
       theme: this.save.theme,
+      chapterTheme: this.prepared.blueprint.chapterTheme,
       plateSkin: this.save.equippedPlateSkin,
       keySkin: this.save.equippedKeySkin,
       particles: this.particles,
@@ -586,8 +692,13 @@ export class GameController {
     }
 
     const activeWord = this.words[this.activeWordIndex];
-    const matchSlotIdx =
-      activeWord && !activeWord.completed
+    const nextExpectedIdx =
+      activeWord && !activeWord.completed ? activeWord.slots.findIndex((sl) => !sl.filled) : -1;
+    const isExactOrderMatch =
+      nextExpectedIdx !== -1 && activeWord!.slots[nextExpectedIdx].token === screw.def.token;
+    const matchSlotIdx = isExactOrderMatch
+      ? nextExpectedIdx
+      : activeWord && !activeWord.completed
         ? activeWord.slots.findIndex((sl) => !sl.filled && sl.token === screw.def.token)
         : -1;
 
@@ -620,9 +731,27 @@ export class GameController {
     const exploded = this.board.decrementSteamTimers(screw.def.index);
 
     if (matchSlotIdx !== -1 && activeWord) {
-      sfx.playUnscrew(true);
-      haptics.light();
-      this.spawnBurst(screw.def.x, screw.def.y, 10, '#f2cf78', 'spark');
+      if (isExactOrderMatch) {
+        this.orderStreak += 1;
+        if (this.orderStreak > this.save.bestOrderStreak) this.save.bestOrderStreak = this.orderStreak;
+        const pts = Math.min(40, SCORE_ORDER_BASE + (this.orderStreak - 1) * SCORE_ORDER_STEP);
+        this.recordScoreDelta(pts, 'По порядку');
+        if (this.runType === 'blitz') this.blitzScore += pts;
+        sfx.playUnscrew(true);
+        haptics.light();
+        this.spawnBurst(screw.def.x, screw.def.y, 12, '#ffe078', 'star');
+      } else {
+        const expectedTok = nextExpectedIdx !== -1 ? activeWord.slots[nextExpectedIdx].token : '';
+        const penalty = this.runType === 'expert' ? SCORE_EXPERT_ORDER_PENALTY : SCORE_ORDER_PENALTY;
+        this.orderStreak = 0;
+        this.wordOrderMistakes += 1;
+        this.recordScoreDelta(-penalty, 'Не по порядку');
+        activeWord.slots[matchSlotIdx].outOfOrder = true;
+        sfx.playOrderPenalty();
+        haptics.blocked();
+        this.spawnBurst(screw.def.x, screw.def.y, 8, '#df6b52', 'spark');
+        this.showToast(`Не по порядку: −${penalty} оч. (очікувалась «${expectedTok}»)`, 'warn', 2.2);
+      }
       this.flyingKeys.push({
         token: screw.def.token,
         isDigraph: screw.def.isDigraph,
@@ -637,9 +766,11 @@ export class GameController {
       activeWord.slots[matchSlotIdx].justFilledAt = performance.now();
       this.checkWordCompletionAndDrain();
     } else {
-      // Sending a screw to buffer breaks the Clean-Type combo!
+      // Sending a screw to buffer breaks both Clean-Type and Order streaks
       this.cleanStreak = 0;
+      this.orderStreak = 0;
       this.wordBufferMistakes += 1;
+      this.recordScoreDelta(-SCORE_BUFFER_PENALTY, 'Буфер');
       sfx.playUnscrew(false);
       haptics.light();
       this.spawnBurst(screw.def.x, screw.def.y, 7, '#c7a474', 'spark');
@@ -671,6 +802,12 @@ export class GameController {
       if (!current.completed && current.slots.every((sl) => sl.filled)) {
         current.completed = true;
 
+        const perfectOrder = this.wordOrderMistakes === 0;
+        if (perfectOrder) {
+          this.recordScoreDelta(SCORE_PERFECT_WORD_BONUS, 'Ідеальний порядок');
+        }
+        this.wordOrderMistakes = 0;
+
         if (this.wordBufferMistakes === 0) {
           this.cleanStreak += 1;
           if (this.cleanStreak > this.save.maxCleanCombo) {
@@ -680,12 +817,13 @@ export class GameController {
         this.wordBufferMistakes = 0;
 
         const mult = getCleanComboMultiplier(this.cleanStreak);
-        const bonus = Math.round((this.runType === 'blitz' ? 6 : WORD_COMPLETE_BONUS) * mult);
+        const orderGearBonus = perfectOrder ? (this.runType === 'expert' ? 10 : 5) : 0;
+        const bonus = Math.round((this.runType === 'blitz' ? 6 : WORD_COMPLETE_BONUS) * mult) + orderGearBonus;
         this.save.gears += bonus;
 
         if (this.runType === 'blitz') {
           this.blitzWords += 1;
-          this.blitzScore += Math.round(25 * mult);
+          this.blitzScore += Math.round(25 * mult) + (perfectOrder ? 20 : 0);
           this.blitzTimeLeft = Math.min(99, this.blitzTimeLeft + 4);
         }
 
@@ -698,6 +836,7 @@ export class GameController {
           ua: current.word.ua,
           bonus,
           mult,
+          perfectOrder,
           until: performance.now() + 1850,
         };
         this.activeWordIndex += 1;
@@ -967,11 +1106,21 @@ export class GameController {
 
   public getSnapshot(): GameSnapshot {
     const bp = this.prepared?.blueprint;
+    const activeMechanicsSet = new Set<string>();
+    if (this.board) {
+      for (const s of this.board.screws) {
+        if (s.def.special && s.def.special !== 'none') activeMechanicsSet.add(s.def.special);
+      }
+    }
     return {
       levelId: bp?.id ?? 1,
       title: bp?.title ?? '',
       subtitle: bp?.subtitle ?? '',
       isBoss: Boolean(bp?.isBoss),
+      isExpert: Boolean(bp?.isExpert),
+      chapterTheme: bp?.chapterTheme,
+      adventDay: this.activeAdventDay ?? bp?.adventDay,
+      dailyDateKey: this.activeDailyDateKey ?? bp?.dailyDateKey,
       runType: this.runType,
       theme: this.save.theme,
       difficulty: this.save.difficulty,
@@ -991,6 +1140,14 @@ export class GameController {
       paused: this.paused,
       cleanStreak: this.cleanStreak,
       cleanMultiplier: getCleanComboMultiplier(this.cleanStreak),
+      levelScore: this.levelScore,
+      orderBonusTotal: this.orderBonusTotal,
+      orderPenaltyTotal: this.orderPenaltyTotal,
+      orderStreak: this.orderStreak,
+      lastScoreEvent: this.lastScoreEvent
+        ? { delta: this.lastScoreEvent.delta, reason: this.lastScoreEvent.reason, seq: this.lastScoreEvent.seq }
+        : null,
+      activeMechanics: Array.from(activeMechanicsSet),
       blitzTimeLeft: this.blitzTimeLeft,
       blitzScore: this.blitzScore,
       blitzWords: this.blitzWords,
@@ -1001,6 +1158,7 @@ export class GameController {
             ua: this.wordCelebration.ua,
             bonus: this.wordCelebration.bonus,
             mult: this.wordCelebration.mult,
+            perfectOrder: this.wordCelebration.perfectOrder,
           }
         : null,
       gears: this.save.gears,

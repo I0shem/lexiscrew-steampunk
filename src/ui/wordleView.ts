@@ -1,0 +1,330 @@
+import { getWordContextSentence } from '../data/contextSentences';
+import { getLocalDateKey, isExpertUnlocked } from '../data/progression';
+import { persistSave, upsertDictionaryWord } from '../data/storage';
+import { HINT_COST, TRACK_META, type SaveState, type VocabTrack, type VocabWord } from '../data/types';
+import { ALL_WORDS, createRng, getWordlePool } from '../data/vocabulary';
+import { sfx } from '../audio/sfx';
+import { haptics } from '../audio/haptics';
+import { ICONS } from './icons';
+
+type LetterEval = 'correct' | 'present' | 'absent';
+
+export interface WordleState {
+  length: 5 | 6;
+  track: 'ALL' | VocabTrack;
+  isDaily: boolean;
+  target: VocabWord;
+  guesses: string[];
+  evals: LetterEval[][];
+  currentGuess: string;
+  keyStates: Record<string, LetterEval>;
+  status: 'playing' | 'won' | 'lost';
+  contextShown: boolean;
+  translationShown: boolean;
+  rewardGears: number;
+  message: string;
+  shakeRow: boolean;
+}
+
+const MAX_ATTEMPTS = 6;
+const KB_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+  ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+];
+const ALL_WORD_SET = new Set(ALL_WORDS.map((w) => w.en));
+
+export function createWordleState(
+  save: SaveState,
+  length: 5 | 6 = 5,
+  track: 'ALL' | VocabTrack = 'ALL',
+  isDaily = false,
+): WordleState {
+  const pool = getWordlePool(length, track);
+  let target: VocabWord;
+  if (isDaily) {
+    const dk = getLocalDateKey();
+    let h = 0;
+    for (let i = 0; i < dk.length; i++) h = (h * 31 + dk.charCodeAt(i)) >>> 0;
+    target = pool[h % pool.length];
+  } else {
+    const rng = createRng(Date.now() ^ Math.floor(Math.random() * 999999));
+    // Slightly prefer words not yet mastered
+    const unseen = pool.filter((w) => !save.dictionary[w.id]);
+    const pickPool = unseen.length >= 12 ? unseen : pool;
+    target = pickPool[Math.floor(rng() * pickPool.length)];
+  }
+  return {
+    length,
+    track,
+    isDaily,
+    target,
+    guesses: [],
+    evals: [],
+    currentGuess: '',
+    keyStates: {},
+    status: 'playing',
+    contextShown: false,
+    translationShown: false,
+    rewardGears: 0,
+    message: '',
+    shakeRow: false,
+  };
+}
+
+function evaluateGuess(guess: string, answer: string): LetterEval[] {
+  const n = answer.length;
+  const result: LetterEval[] = new Array(n).fill('absent');
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < n; i++) {
+    const ch = answer[i];
+    if (guess[i] === ch) result[i] = 'correct';
+    else counts[ch] = (counts[ch] ?? 0) + 1;
+  }
+  for (let i = 0; i < n; i++) {
+    if (result[i] === 'correct') continue;
+    const ch = guess[i];
+    if ((counts[ch] ?? 0) > 0) {
+      result[i] = 'present';
+      counts[ch] -= 1;
+    }
+  }
+  return result;
+}
+
+function rankState(s: LetterEval): number {
+  return s === 'correct' ? 3 : s === 'present' ? 2 : 1;
+}
+
+export function applyWordleInput(
+  state: WordleState,
+  save: SaveState,
+  key: string,
+  rerender: () => void,
+): void {
+  if (state.status !== 'playing') return;
+  const k = key.toUpperCase();
+
+  if (k === 'BACK' || k === 'BACKSPACE') {
+    if (state.currentGuess.length > 0) {
+      state.currentGuess = state.currentGuess.slice(0, -1);
+      state.message = '';
+      sfx.playWordleKey();
+      rerender();
+    }
+    return;
+  }
+
+  if (k === 'ENTER') {
+    if (state.currentGuess.length !== state.length) {
+      state.message = `Потрібно ${state.length} літер.`;
+      state.shakeRow = true;
+      sfx.playBlocked();
+      haptics.blocked();
+      rerender();
+      setTimeout(() => { state.shakeRow = false; }, 350);
+      return;
+    }
+    const guess = state.currentGuess;
+    if (!ALL_WORD_SET.has(guess) && !/[AEIOUY]/.test(guess)) {
+      state.message = 'Введи коректне англійське слово.';
+      state.shakeRow = true;
+      sfx.playBlocked();
+      haptics.blocked();
+      rerender();
+      setTimeout(() => { state.shakeRow = false; }, 350);
+      return;
+    }
+
+    const ev = evaluateGuess(guess, state.target.en);
+    state.guesses.push(guess);
+    state.evals.push(ev);
+    state.currentGuess = '';
+    state.message = '';
+
+    for (let i = 0; i < guess.length; i++) {
+      const ch = guess[i];
+      const prev = state.keyStates[ch];
+      if (!prev || rankState(ev[i]) > rankState(prev)) {
+        state.keyStates[ch] = ev[i];
+      }
+    }
+
+    const won = guess === state.target.en;
+    const lost = !won && state.guesses.length >= MAX_ATTEMPTS;
+
+    if (won) {
+      state.status = 'won';
+      state.rewardGears = Math.max(20, 70 - (state.guesses.length - 1) * 10) + (state.isDaily ? 25 : 0);
+      save.gears += state.rewardGears;
+      save.wordleWins += 1;
+      save.wordlePlayed += 1;
+      save.wordleStreak += 1;
+      save.wordleBestStreak = Math.max(save.wordleBestStreak, save.wordleStreak);
+      if (state.isDaily) save.lastWordleDailyDate = getLocalDateKey();
+      upsertDictionaryWord(save, state.target, 2, true);
+      persistSave(save);
+      sfx.playWordVictoryChord();
+      haptics.victory();
+    } else if (lost) {
+      state.status = 'lost';
+      save.wordlePlayed += 1;
+      save.wordleStreak = 0;
+      if (state.isDaily) save.lastWordleDailyDate = getLocalDateKey();
+      upsertDictionaryWord(save, state.target, 1, false);
+      persistSave(save);
+      sfx.playOrderPenalty();
+      haptics.blocked();
+    } else {
+      const bestState: LetterEval = ev.includes('correct') ? 'correct' : ev.includes('present') ? 'present' : 'absent';
+      sfx.playWordleReveal(bestState);
+      haptics.light();
+    }
+
+    rerender();
+    return;
+  }
+
+  if (/^[A-Z]$/.test(k) && state.currentGuess.length < state.length) {
+    state.currentGuess += k;
+    state.message = '';
+    sfx.playWordleKey();
+    haptics.light();
+    rerender();
+  }
+}
+
+export function renderWordleScreen(
+  container: HTMLElement,
+  save: SaveState,
+  state: WordleState,
+  callbacks: {
+    onBack: () => void;
+    onRestart: (length: 5 | 6, track: 'ALL' | VocabTrack, isDaily: boolean) => void;
+    onRerender: () => void;
+  },
+): void {
+  const expertOpen = isExpertUnlocked(save);
+  const trackOpts: Array<'ALL' | VocabTrack> = [
+    'ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'XMAS', 'IT', 'TRAVEL', 'SCIENCE', 'BUSINESS', 'FOOD', 'NATURE',
+    ...(expertOpen ? (['EXPERT'] as VocabTrack[]) : []),
+  ];
+
+  const rowsHtml: string[] = [];
+  for (let r = 0; r < MAX_ATTEMPTS; r++) {
+    const isSubmitted = r < state.guesses.length;
+    const isCurrent = r === state.guesses.length && state.status === 'playing';
+    const word = isSubmitted ? state.guesses[r] : isCurrent ? state.currentGuess : '';
+    const cells: string[] = [];
+    for (let c = 0; c < state.length; c++) {
+      const ch = word[c] ?? '';
+      const cls = ['wordle-tile'];
+      if (isSubmitted) cls.push(`w-${state.evals[r][c]}`);
+      else if (ch) cls.push('w-filled');
+      cells.push(`<div class="${cls.join(' ')}">${ch}</div>`);
+    }
+    rowsHtml.push(`<div class="wordle-row ${isCurrent && state.shakeRow ? 'shake' : ''}" style="grid-template-columns:repeat(${state.length},1fr);">${cells.join('')}</div>`);
+  }
+
+  const canFreeTranslate = state.guesses.length >= 2 || state.status !== 'playing';
+  const ctxSentence = getWordContextSentence(state.target, state.status === 'playing');
+  const todayDone = save.lastWordleDailyDate === getLocalDateKey();
+
+  container.innerHTML = `
+    <div class="screen-header">
+      <button id="btn-wordle-back" class="icon-btn" title="До меню">${ICONS.back}</button>
+      <h1 class="screen-title">СловоДрук</h1>
+      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+    </div>
+
+    <div class="wordle-toolbar">
+      <div class="wordle-chip-row">
+        <button id="w-daily" class="filter-pill ${state.isDaily ? 'active' : ''}">${todayDone ? '✓ ' : '📅 '}Слово дня</button>
+        <button id="w-len-5" class="filter-pill ${!state.isDaily && state.length === 5 ? 'active' : ''}">5 літер</button>
+        <button id="w-len-6" class="filter-pill ${!state.isDaily && state.length === 6 ? 'active' : ''}">6 літер</button>
+      </div>
+      <select id="w-track" class="wordle-select" aria-label="Тема слів">
+        ${trackOpts.map((tk) => `<option value="${tk}" ${state.track === tk ? 'selected' : ''}>${tk === 'ALL' ? 'Усі теми' : TRACK_META[tk].label}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="wordle-hints-bar">
+      <button id="w-hint-ctx" class="hint-btn-mini">📖 Контекст (безкошт.)</button>
+      <button id="w-hint-ua" class="hint-btn-mini">${state.translationShown ? '✓ Переклад відкрито' : canFreeTranslate ? '🇺🇦 Переклад (безкошт.)' : `🇺🇦 Переклад (${HINT_COST > 15 ? 10 : HINT_COST} ⚙)`}</button>
+      <span class="wordle-streak">🔥 ${save.wordleStreak}</span>
+    </div>
+
+    ${state.contextShown || state.translationShown ? `
+      <div class="wordle-clue-box">
+        ${state.contextShown ? `<div><em>${ctxSentence}</em></div>` : ''}
+        ${state.translationShown ? `<div>Переклад: <strong>${state.target.ua}</strong></div>` : ''}
+      </div>
+    ` : ''}
+
+    ${state.message ? `<div class="wordle-msg">${state.message}</div>` : ''}
+
+    <div class="wordle-grid" style="max-width:${state.length === 6 ? '348px' : '296px'};">${rowsHtml.join('')}</div>
+
+    ${state.status !== 'playing' ? `
+      <div class="brass-panel wordle-result ${state.status === 'won' ? 'won' : 'lost'}">
+        <strong>${state.status === 'won' ? `✦ Відгадано! +${state.rewardGears} ⚙ ✦` : 'Спроби вичерпано'}</strong>
+        <div class="wordle-answer">${state.target.en} — <span>${state.target.ua}</span> <small>(${TRACK_META[state.target.track].label})</small></div>
+        <div class="dict-context">${getWordContextSentence(state.target, false)}</div>
+        <div class="modal-actions-row" style="margin-top:6px;">
+          <button id="w-next" class="brass-btn">↻ Наступне слово</button>
+          <button id="w-home" class="secondary-btn">До меню</button>
+        </div>
+      </div>
+    ` : `
+      <div class="wordle-kb">
+        ${KB_ROWS.map((row) => `
+          <div class="wordle-kb-row">
+            ${row.map((k) => {
+              const st = state.keyStates[k];
+              const cls = ['w-key'];
+              if (k === 'ENTER' || k === 'BACK') cls.push('wide');
+              if (st) cls.push(`w-${st}`);
+              return `<button class="${cls.join(' ')}" data-wkey="${k}">${k === 'BACK' ? '⌫' : k === 'ENTER' ? 'OK' : k}</button>`;
+            }).join('')}
+          </div>
+        `).join('')}
+      </div>
+    `}
+  `;
+
+  document.getElementById('btn-wordle-back')!.onclick = callbacks.onBack;
+  document.getElementById('w-daily')!.onclick = () => callbacks.onRestart(5, 'ALL', true);
+  document.getElementById('w-len-5')!.onclick = () => callbacks.onRestart(5, state.track, false);
+  document.getElementById('w-len-6')!.onclick = () => callbacks.onRestart(6, state.track, false);
+  (document.getElementById('w-track') as HTMLSelectElement).onchange = (ev) => {
+    const val = (ev.target as HTMLSelectElement).value as 'ALL' | VocabTrack;
+    callbacks.onRestart(state.length, val, false);
+  };
+  document.getElementById('w-hint-ctx')!.onclick = () => {
+    state.contextShown = true;
+    sfx.playHintChime();
+    callbacks.onRerender();
+  };
+  document.getElementById('w-hint-ua')!.onclick = () => {
+    if (state.translationShown) return;
+    if (!canFreeTranslate) {
+      if (save.gears < 10) {
+        state.message = 'Потрібно 10 ⚙ для раннього перекладу (безкошт. з 3-ї спроби).';
+        sfx.playBlocked();
+        callbacks.onRerender();
+        return;
+      }
+      save.gears -= 10;
+      persistSave(save);
+    }
+    state.translationShown = true;
+    sfx.playHintChime();
+    callbacks.onRerender();
+  };
+  document.getElementById('w-next')?.addEventListener('click', () => callbacks.onRestart(state.length, state.track, false));
+  document.getElementById('w-home')?.addEventListener('click', callbacks.onBack);
+
+  container.querySelectorAll<HTMLButtonElement>('[data-wkey]').forEach((b) => {
+    b.onclick = () => applyWordleInput(state, save, b.dataset.wkey!, callbacks.onRerender);
+  });
+}

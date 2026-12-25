@@ -4,15 +4,32 @@ export type ThemeId = 'christmas' | 'dark' | 'light';
 
 export type DifficultyId = 'easy' | 'normal' | 'hard';
 
-export type VocabTrack = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'XMAS' | 'IT' | 'TRAVEL';
+export type VocabTrack =
+  | 'A1'
+  | 'A2'
+  | 'B1'
+  | 'B2'
+  | 'C1'
+  | 'XMAS'
+  | 'IT'
+  | 'TRAVEL'
+  | 'SCIENCE'
+  | 'BUSINESS'
+  | 'FOOD'
+  | 'NATURE'
+  | 'EXPERT';
 
 export type BoosterType = 'drill' | 'magnet' | 'hammer' | 'magnifier';
 
-export type RunType = 'campaign' | 'daily' | 'blitz';
+export type RunType = 'campaign' | 'daily' | 'blitz' | 'expert' | 'advent';
 
-export type PlateSkinId = 'default' | 'stained' | 'candy' | 'copper' | 'crystal';
+export type ChapterThemeId = 'workshop' | 'observatory' | 'foundry' | 'cathedral' | 'express' | 'citadel';
 
-export type KeySkinId = 'ivory' | 'obsidian' | 'royal_gold' | 'festive';
+export type SnowMode = 'on' | 'auto' | 'off';
+
+export type PlateSkinId = 'default' | 'stained' | 'candy' | 'copper' | 'crystal' | 'clockwork_gold' | 'aurora';
+
+export type KeySkinId = 'ivory' | 'obsidian' | 'royal_gold' | 'festive' | 'celestial' | 'diamond';
 
 export interface VocabWord {
   id: string;
@@ -26,6 +43,7 @@ export interface WordSlot {
   filled: boolean;
   isDigraph: boolean;
   permanentlyHinted?: boolean;
+  outOfOrder?: boolean;
   justFilledAt?: number;
 }
 
@@ -75,8 +93,12 @@ export interface LevelBlueprint {
   title: string;
   subtitle: string;
   chapter: number;
+  chapterTheme?: ChapterThemeId;
   isBoss?: boolean;
   bossIndex?: number;
+  isExpert?: boolean;
+  adventDay?: number;
+  dailyDateKey?: string;
   silhouetteLabel?: string;
   allowDigraphs: boolean;
   wordLengths: number[];
@@ -103,6 +125,8 @@ export interface PreparedLevel {
   track: VocabTrack;
   difficulty: DifficultyId;
   runType: RunType;
+  dailyDateKey?: string;
+  adventDay?: number;
   words: VocabWord[];
   wordTokens: string[][];
   screws: AssignedScrew[];
@@ -135,6 +159,7 @@ export interface SaveState {
   gears: number;
   hints: number;
   theme: ThemeId;
+  snowMode: SnowMode;
   difficulty: DifficultyId;
   mode: GameMode;
   track: VocabTrack;
@@ -142,19 +167,33 @@ export interface SaveState {
   musicEnabled: boolean;
   musicVolume: number; // 0..1
   hapticsEnabled: boolean;
+  tutorialCompleted: boolean;
+  seenMechanicTips: string[];
   boosters: Record<BoosterType, number>;
   levels: Record<number, LevelProgress>;
   highestUnlockedLevel: number;
+  expertLevels: Record<number, LevelProgress>;
+  highestExpertLevel: number;
   dictionary: Record<string, DictionaryEntry>;
-  // Progression & new features
+  // Progression & modes
   bossRecords: Record<number, BossRecord>;
   claimedAchievements: string[];
   perfectQuizCount: number;
   maxCleanCombo: number;
+  totalScore: number;
+  bestOrderStreak: number;
   blitzBestScore: number;
   blitzBestWords: number;
+  wordleWins: number;
+  wordlePlayed: number;
+  wordleStreak: number;
+  wordleBestStreak: number;
+  lastWordleDailyDate: string | null;
+  trainerCorrect: number;
+  trainerBestStreak: number;
   dailyStreak: number;
   lastDailyCompletedDate: string | null;
+  completedDailyDates: string[];
   claimedAdventDoors: number[];
   ownedPlateSkins: PlateSkinId[];
   equippedPlateSkin: PlateSkinId;
@@ -167,6 +206,14 @@ export const BOARD_HEIGHT = 460;
 
 export const HINT_COST = 25;
 export const WORD_COMPLETE_BONUS = 10;
+
+export const SCORE_ORDER_BASE = 15;
+export const SCORE_ORDER_STEP = 5;
+export const SCORE_ORDER_PENALTY = 15;
+export const SCORE_EXPERT_ORDER_PENALTY = 25;
+export const SCORE_BUFFER_PENALTY = 10;
+export const SCORE_PERFECT_WORD_BONUS = 50;
+export const EXPERT_UNLOCK_LEVELS = 50;
 
 export const BOOSTER_COST: Record<BoosterType, number> = {
   drill: 45,
@@ -188,6 +235,12 @@ export const THEME_META: Record<ThemeId, { label: string; emoji: string }> = {
   light: { label: 'Світла', emoji: '☀️' },
 };
 
+export const SNOW_MODE_META: Record<SnowMode, { label: string; emoji: string }> = {
+  on: { label: 'Увімк.', emoji: '❄️' },
+  auto: { label: 'Авто', emoji: '🌨️' },
+  off: { label: 'Вимк.', emoji: '🚫' },
+};
+
 export const DIFFICULTY_META: Record<DifficultyId, { label: string; sub: string; gearMult: number; bufferBase: number }> = {
   easy: { label: 'Легка', sub: '6 буф. · ×1.0', gearMult: 1.0, bufferBase: 6 },
   normal: { label: 'Нормальна', sub: '5 буф. · ×1.2', gearMult: 1.2, bufferBase: 5 },
@@ -203,4 +256,9 @@ export const TRACK_META: Record<VocabTrack, { label: string; sub: string }> = {
   XMAS: { label: '🎄 Різдво', sub: 'Свята' },
   IT: { label: 'IT', sub: 'Технол.' },
   TRAVEL: { label: 'Подорожі', sub: 'Тревел' },
+  SCIENCE: { label: 'Наука', sub: 'Космос' },
+  BUSINESS: { label: 'Бізнес', sub: 'Фінанси' },
+  FOOD: { label: 'Їжа', sub: 'Кухня' },
+  NATURE: { label: 'Природа', sub: 'Світ' },
+  EXPERT: { label: '👑 Експерт', sub: 'C2 Рідкісні' },
 };

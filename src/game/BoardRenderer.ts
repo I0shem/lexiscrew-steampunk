@@ -1,4 +1,4 @@
-import type { KeySkinId, PlateSkinId, ThemeId } from '../data/types';
+import type { ChapterThemeId, KeySkinId, PlateSkinId, ThemeId } from '../data/types';
 import type { ActivePlank, ActiveScrew, PhysicsBoard } from './PhysicsBoard';
 
 export interface Particle {
@@ -96,11 +96,26 @@ const SKIN_LAYERS: Partial<Record<PlateSkinId, LayerStyle[]>> = {
     { fillTop: 'hsla(200, 46%, 80%, 0.68)', fillBot: 'hsla(204, 42%, 48%, 0.76)', rim: '#ffffff', inner: '#2c4b5c', rivet: '#f2fbff' },
     { fillTop: 'hsla(190, 74%, 76%, 0.70)', fillBot: 'hsla(196, 62%, 42%, 0.78)', rim: '#ffffff', inner: '#164559', rivet: '#eefaff' },
   ],
+  clockwork_gold: [
+    { fillTop: 'hsla(44, 88%, 58%, 0.78)', fillBot: 'hsla(34, 82%, 30%, 0.85)', rim: '#fff2be', inner: '#3d2506', rivet: '#fff0b3' },
+    { fillTop: 'hsla(32, 74%, 48%, 0.78)', fillBot: 'hsla(22, 70%, 24%, 0.84)', rim: '#ffe29c', inner: '#331a05', rivet: '#fde092' },
+    { fillTop: 'hsla(48, 92%, 62%, 0.78)', fillBot: 'hsla(38, 84%, 34%, 0.84)', rim: '#fff8d4', inner: '#422c06', rivet: '#fff3ba' },
+    { fillTop: 'hsla(28, 66%, 44%, 0.78)', fillBot: 'hsla(20, 62%, 22%, 0.84)', rim: '#f8d288', inner: '#2d1506', rivet: '#f5cd7c' },
+    { fillTop: 'hsla(40, 84%, 56%, 0.80)', fillBot: 'hsla(30, 80%, 28%, 0.86)', rim: '#fff0b4', inner: '#362105', rivet: '#ffe899' },
+  ],
+  aurora: [
+    { fillTop: 'hsla(170, 72%, 46%, 0.74)', fillBot: 'hsla(196, 76%, 24%, 0.82)', rim: '#d8fff4', inner: '#0a3338', rivet: '#f8e69a' },
+    { fillTop: 'hsla(196, 76%, 54%, 0.74)', fillBot: 'hsla(222, 72%, 28%, 0.82)', rim: '#ddf0ff', inner: '#0f2240', rivet: '#f5dc82' },
+    { fillTop: 'hsla(148, 64%, 46%, 0.74)', fillBot: 'hsla(178, 68%, 22%, 0.82)', rim: '#e4ffef', inner: '#0b3828', rivet: '#fae99e' },
+    { fillTop: 'hsla(208, 70%, 60%, 0.72)', fillBot: 'hsla(190, 66%, 28%, 0.80)', rim: '#f0faff', inner: '#123244', rivet: '#ffecaa' },
+    { fillTop: 'hsla(162, 74%, 50%, 0.74)', fillBot: 'hsla(210, 74%, 26%, 0.82)', rim: '#ecfff9', inner: '#0c2c38', rivet: '#fff0b2' },
+  ],
 };
 
 export interface RenderContextState {
   board: PhysicsBoard;
   theme: ThemeId;
+  chapterTheme?: ChapterThemeId;
   plateSkin: PlateSkinId;
   keySkin: KeySkinId;
   particles: Particle[];
@@ -149,7 +164,7 @@ export class BoardRenderer {
     const { board, theme } = state;
 
     ctx.clearRect(0, 0, this.width, this.height);
-    this.drawBackdrop(board.time, theme, state.silhouetteLabel);
+    this.drawBackdrop(board.time, theme, state.chapterTheme, state.silhouetteLabel);
 
     if (board.keySensor && !board.keySensor.triggered) {
       this.drawHangingKey(board.keySensor.x, board.keySensor.y, board.time, theme);
@@ -267,22 +282,34 @@ export class BoardRenderer {
     }
   }
 
-  private drawBackdrop(time: number, theme: ThemeId, silhouetteLabel?: string): void {
+  private drawBackdrop(time: number, theme: ThemeId, chapterTheme?: ChapterThemeId, silhouetteLabel?: string): void {
     const { ctx } = this;
     const bg = ctx.createRadialGradient(this.width * 0.5, this.height * 0.34, 30, this.width * 0.5, this.height * 0.5, 340);
 
-    if (theme === 'christmas') {
-      bg.addColorStop(0, '#1d4432');
-      bg.addColorStop(0.58, '#10281d');
-      bg.addColorStop(1, '#081710');
-    } else if (theme === 'light') {
-      bg.addColorStop(0, '#f5ecda');
-      bg.addColorStop(0.6, '#e8d8bc');
-      bg.addColorStop(1, '#d3bea0');
+    if (theme === 'light') {
+      if (chapterTheme === 'observatory') {
+        bg.addColorStop(0, '#eef0f6'); bg.addColorStop(0.6, '#d9e0ec'); bg.addColorStop(1, '#bec8da');
+      } else if (chapterTheme === 'cathedral') {
+        bg.addColorStop(0, '#edf6fa'); bg.addColorStop(0.6, '#d6e7f0'); bg.addColorStop(1, '#b8d1df');
+      } else if (chapterTheme === 'citadel') {
+        bg.addColorStop(0, '#f8f0da'); bg.addColorStop(0.6, '#e6d4ab'); bg.addColorStop(1, '#cab07c');
+      } else {
+        bg.addColorStop(0, '#f5ecda'); bg.addColorStop(0.6, '#e8d8bc'); bg.addColorStop(1, '#d3bea0');
+      }
+    } else if (chapterTheme === 'observatory') {
+      bg.addColorStop(0, '#1f2d52'); bg.addColorStop(0.58, '#131d38'); bg.addColorStop(1, '#090f20');
+    } else if (chapterTheme === 'foundry') {
+      bg.addColorStop(0, '#442819'); bg.addColorStop(0.58, '#2b1910'); bg.addColorStop(1, '#180d08');
+    } else if (chapterTheme === 'cathedral') {
+      bg.addColorStop(0, '#1a3f52'); bg.addColorStop(0.58, '#102836'); bg.addColorStop(1, '#08161f');
+    } else if (chapterTheme === 'express') {
+      bg.addColorStop(0, '#471f24'); bg.addColorStop(0.58, '#2b1216'); bg.addColorStop(1, '#18090c');
+    } else if (chapterTheme === 'citadel') {
+      bg.addColorStop(0, '#292238'); bg.addColorStop(0.58, '#161221'); bg.addColorStop(1, '#0b0912');
+    } else if (theme === 'christmas') {
+      bg.addColorStop(0, '#1d4432'); bg.addColorStop(0.58, '#10281d'); bg.addColorStop(1, '#081710');
     } else {
-      bg.addColorStop(0, '#32251d');
-      bg.addColorStop(0.58, '#211813');
-      bg.addColorStop(1, '#140e0b');
+      bg.addColorStop(0, '#32251d'); bg.addColorStop(0.58, '#211813'); bg.addColorStop(1, '#140e0b');
     }
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, this.width, this.height);
@@ -304,18 +331,55 @@ export class BoardRenderer {
       ctx.stroke();
     }
 
-    // Watermark motif
+    // Chapter-specific rotating watermark motif
     ctx.save();
     ctx.translate(this.width * 0.5, this.height * 0.52);
     ctx.rotate(time * 0.045);
     ctx.strokeStyle =
       theme === 'light'
         ? 'rgba(122, 86, 40, 0.13)'
-        : theme === 'christmas'
-          ? 'rgba(242, 212, 126, 0.12)'
-          : 'rgba(189, 146, 74, 0.09)';
-    ctx.lineWidth = 2.5;
-    if (theme === 'christmas') {
+        : chapterTheme === 'citadel'
+          ? 'rgba(248, 222, 130, 0.16)'
+          : theme === 'christmas'
+            ? 'rgba(242, 212, 126, 0.12)'
+            : 'rgba(189, 146, 74, 0.11)';
+    ctx.lineWidth = 2.4;
+
+    if (chapterTheme === 'observatory') {
+      ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 118, 52, 0.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 118, 52, -0.4, 0, Math.PI * 2); ctx.stroke();
+      this.traceStar(32, 12, 8); ctx.stroke();
+    } else if (chapterTheme === 'foundry') {
+      for (let g = 0; g < 2; g++) {
+        ctx.save();
+        ctx.translate(g === 0 ? -42 : 48, g === 0 ? -24 : 30);
+        ctx.rotate(g === 0 ? 0 : -time * 0.09);
+        ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 10; i++) {
+          const a = (Math.PI * 2 * i) / 10;
+          ctx.beginPath(); ctx.moveTo(Math.cos(a) * 56, Math.sin(a) * 56); ctx.lineTo(Math.cos(a) * 70, Math.sin(a) * 70); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    } else if (chapterTheme === 'cathedral') {
+      ctx.beginPath(); ctx.arc(0, 0, 116, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * i) / 4;
+        ctx.beginPath(); ctx.ellipse(Math.cos(a) * 62, Math.sin(a) * 62, 46, 18, a, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (chapterTheme === 'express') {
+      ctx.beginPath(); ctx.arc(0, 0, 114, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 16; i++) {
+        const a = (Math.PI * i) / 8;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); ctx.lineTo(Math.cos(a) * 114, Math.sin(a) * 114); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+    } else if (chapterTheme === 'citadel') {
+      ctx.beginPath(); ctx.arc(0, 0, 122, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 92, 0, Math.PI * 2); ctx.stroke();
+      this.traceStar(112, 54, 12); ctx.stroke();
+    } else if (theme === 'christmas') {
       // Decorative 6-point golden snowflake watermark
       for (let i = 0; i < 6; i++) {
         const a = (Math.PI * i) / 3;
@@ -353,9 +417,9 @@ export class BoardRenderer {
     }
     ctx.restore();
 
-    // Gently drifting snowflakes in Christmas theme
-    if (theme === 'christmas') {
-      ctx.fillStyle = 'rgba(255, 250, 238, 0.42)';
+    // Gently drifting snowflakes in Christmas theme or Cathedral chapter
+    if (theme === 'christmas' || chapterTheme === 'cathedral') {
+      ctx.fillStyle = theme === 'light' ? 'rgba(116, 152, 184, 0.35)' : 'rgba(255, 250, 238, 0.42)';
       for (const sf of this.snowflakes) {
         const x = (sf.x + Math.sin(time * 0.7 + sf.phase) * sf.drift + this.width) % this.width;
         const y = (sf.y + time * sf.speed) % this.height;
@@ -531,6 +595,36 @@ export class BoardRenderer {
       ctx.lineTo(-40, 90);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+    } else if (plateSkin === 'clockwork_gold') {
+      ctx.save();
+      ctx.translate(p.cx, p.cy);
+      ctx.rotate(p.angle);
+      ctx.strokeStyle = 'rgba(255, 240, 180, 0.34)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(-28, 0, 32, 0, Math.PI * 2);
+      ctx.arc(32, 0, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(-28 + Math.cos(a) * 32, Math.sin(a) * 32);
+        ctx.lineTo(-28 + Math.cos(a) * 39, Math.sin(a) * 39);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (plateSkin === 'aurora') {
+      ctx.save();
+      ctx.translate(p.cx, p.cy);
+      ctx.rotate(p.angle - 0.35);
+      const aur = ctx.createLinearGradient(-150, 0, 150, 0);
+      aur.addColorStop(0, 'rgba(72, 232, 184, 0)');
+      aur.addColorStop(0.35, 'rgba(72, 232, 184, 0.25)');
+      aur.addColorStop(0.65, 'rgba(130, 212, 255, 0.25)');
+      aur.addColorStop(1, 'rgba(248, 224, 130, 0)');
+      ctx.fillStyle = aur;
+      ctx.fillRect(-180, -180, 360, 360);
       ctx.restore();
     }
 
@@ -741,6 +835,14 @@ export class BoardRenderer {
       bezel.addColorStop(0, '#fff0b2');
       bezel.addColorStop(0.5, '#c48f2d');
       bezel.addColorStop(1, '#5e3c0c');
+    } else if (keySkin === 'celestial') {
+      bezel.addColorStop(0, '#fae69e');
+      bezel.addColorStop(0.5, '#c9a04c');
+      bezel.addColorStop(1, '#4c3e20');
+    } else if (keySkin === 'diamond') {
+      bezel.addColorStop(0, '#ffffff');
+      bezel.addColorStop(0.5, '#8ad4eb');
+      bezel.addColorStop(1, '#4b7a94');
     } else if (isDigraph || keySkin === 'obsidian') {
       bezel.addColorStop(0, '#fae09b');
       bezel.addColorStop(0.5, '#cf9438');
@@ -758,7 +860,7 @@ export class BoardRenderer {
     ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#2b1c12';
+    ctx.fillStyle = keySkin === 'diamond' ? '#2c4657' : '#2b1c12';
     ctx.beginPath();
     ctx.ellipse(0, 0, rx - 3, ry - 3, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -779,6 +881,14 @@ export class BoardRenderer {
       cap.addColorStop(0, '#ffefba');
       cap.addColorStop(0.65, '#e2b14b');
       cap.addColorStop(1, '#a1701e');
+    } else if (keySkin === 'celestial') {
+      cap.addColorStop(0, '#2a4178');
+      cap.addColorStop(0.7, '#162447');
+      cap.addColorStop(1, '#0b1228');
+    } else if (keySkin === 'diamond') {
+      cap.addColorStop(0, '#ffffff');
+      cap.addColorStop(0.68, '#dff2fa');
+      cap.addColorStop(1, '#a7cfe3');
     } else if (keySkin === 'festive') {
       cap.addColorStop(0, '#fff9f2');
       cap.addColorStop(0.78, '#f0e2d2');
@@ -817,11 +927,13 @@ export class BoardRenderer {
       ctx.font = `700 ${fontSize}px ui-monospace, monospace`;
       ctx.fillStyle = locked
         ? '#3b2614'
-        : keySkin === 'obsidian'
-          ? '#f8dc88'
-          : keySkin === 'festive'
-            ? '#9e1f27'
-            : '#241911';
+        : keySkin === 'obsidian' || keySkin === 'celestial'
+          ? '#f8e39e'
+          : keySkin === 'diamond'
+            ? '#15202b'
+            : keySkin === 'festive'
+              ? '#9e1f27'
+              : '#241911';
       ctx.fillText(token, 0, 1);
     }
 

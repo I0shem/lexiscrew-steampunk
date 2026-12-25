@@ -3,6 +3,7 @@ import {
   BOARD_WIDTH,
   DIFFICULTY_META,
   type AssignedScrew,
+  type ChapterThemeId,
   type DifficultyId,
   type KeySensorBlueprint,
   type LevelBlueprint,
@@ -559,7 +560,9 @@ function buildArchetypeLayout(levelId: number): {
 
 export function getLevelBlueprint(levelId: number, difficulty: DifficultyId): LevelBlueprint {
   const safeId = Math.max(1, Math.floor(levelId));
-  const chapter = Math.floor((safeId - 1) / 12) + 1;
+  const chapter = Math.floor((safeId - 1) / 10) + 1;
+  const chapterThemes: ChapterThemeId[] = ['workshop', 'observatory', 'foundry', 'cathedral', 'express'];
+  const chapterTheme: ChapterThemeId = safeId > 50 ? 'citadel' : chapterThemes[(chapter - 1) % chapterThemes.length];
   const isBoss = safeId % 5 === 0;
   const prefix = `L${safeId}`;
 
@@ -660,6 +663,7 @@ export function getLevelBlueprint(levelId: number, difficulty: DifficultyId): Le
     title: isBoss ? raw.title : `${raw.title}`,
     subtitle: `${raw.subtitle} · ${diffMeta.label}`,
     chapter,
+    chapterTheme,
     isBoss,
     bossIndex: isBoss ? ((Math.floor(safeId / 5) - 1) % 5 + 5) % 5 : undefined,
     silhouetteLabel: isBoss ? (raw as { silhouetteLabel?: string }).silhouetteLabel : undefined,
@@ -685,7 +689,43 @@ export function getDailyChallengeBlueprint(dateKey: string, difficulty: Difficul
     id: 9000 + (hash % 900),
     title: `Щоденний · ${dateKey.slice(5)}`,
     subtitle: 'Особливий виклик дня',
+    dailyDateKey: dateKey,
     rewardGears: 90,
+  };
+}
+
+export function getAdventDoorBlueprint(day: number): LevelBlueprint {
+  const safeDay = Math.max(1, Math.min(12, Math.floor(day)));
+  const baseId = ((safeDay - 1) % 6) + 1;
+  const base = getLevelBlueprint(baseId === 5 ? 4 : baseId, 'normal');
+  return {
+    ...base,
+    id: 7000 + safeDay,
+    title: `Адвент · День ${safeDay}`,
+    subtitle: 'Святковий реванш віконця',
+    chapterTheme: 'workshop',
+    adventDay: safeDay,
+    baseBufferSlots: 5,
+    rewardGears: 35,
+  };
+}
+
+export function getExpertLevelBlueprint(expertId: number): LevelBlueprint {
+  const safeId = Math.max(1, Math.floor(expertId));
+  const isBoss = safeId % 5 === 0;
+  const base = getLevelBlueprint(isBoss ? 10 + safeId * 5 : 14 + safeId * 2, 'hard');
+  return {
+    ...base,
+    id: 5000 + safeId,
+    title: `E${safeId} · ${base.title}`,
+    subtitle: 'Цитадель Експертів · C2 лексика',
+    chapter: 6,
+    chapterTheme: 'citadel',
+    isExpert: true,
+    isBoss,
+    allowDigraphs: true,
+    baseBufferSlots: isBoss ? 3 : 4,
+    rewardGears: 150 + Math.min(150, safeId * 10),
   };
 }
 
@@ -824,5 +864,15 @@ export function prepareLevel(
   }
 
   assignedScrews.sort((a, b) => a.index - b.index);
-  return { blueprint, track, difficulty, runType, words, wordTokens, screws: assignedScrews };
+  return {
+    blueprint,
+    track,
+    difficulty,
+    runType,
+    dailyDateKey: blueprint.dailyDateKey,
+    adventDay: blueprint.adventDay,
+    words,
+    wordTokens,
+    screws: assignedScrews,
+  };
 }
