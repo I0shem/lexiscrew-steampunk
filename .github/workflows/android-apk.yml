@@ -3,7 +3,18 @@ name: Build Android APK & Standalone HTML
 on:
   push:
     branches: [main]
+    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag to attach APK assets to (defaults to latest release)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -12,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -31,6 +44,9 @@ jobs:
 
       - name: Build web bundle & standalone HTML
         run: npm run build:standalone
+
+      - name: Run tests
+        run: npm test
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
@@ -53,3 +69,45 @@ jobs:
         with:
           name: lexiscrew-standalone-html
           path: public/standalone.html
+
+      - name: Attach APK & Standalone HTML to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG=""
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$EVENT_NAME" = "release" ]; then
+            TAG="$EVENT_RELEASE_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          else
+            TAG="$(git tag --points-at HEAD | grep '^v' | head -n 1 || true)"
+          fi
+          if [ -z "$TAG" ] && [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$(gh release view --json tagName -q .tagName || true)"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "No release tag resolved for this run; skipping release asset upload."
+            exit 0
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release '$TAG' not found; skipping release asset upload."
+            exit 0
+          fi
+          echo "Uploading release assets to $TAG..."
+          cp android/app/build/outputs/apk/debug/app-debug.apk "lexiscrew-${TAG}-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "lexiscrew-latest-debug.apk"
+          cp public/standalone.html "lexiscrew-${TAG}-standalone.html"
+          gh release upload "$TAG" \
+            "lexiscrew-${TAG}-debug.apk" \
+            "lexiscrew-latest-debug.apk" \
+            "lexiscrew-${TAG}-standalone.html" \
+            --clobber
+          echo "Uploaded APK & standalone HTML assets to release $TAG."

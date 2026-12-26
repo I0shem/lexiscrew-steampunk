@@ -1,9 +1,11 @@
 # LexiScrew — Друкарська Майстерня Слів
 
+> 📲 **Скачати APK для Android:** [**Завантажити останню версію (`lexiscrew-latest-debug.apk`)**](https://github.com/I0shem/lexiscrew-steampunk/releases/latest/download/lexiscrew-latest-debug.apk) · [**APK v3.1.0**](https://github.com/I0shem/lexiscrew-steampunk/releases/download/v3.1.0/lexiscrew-v3.1.0-debug.apk) · [**Сторінка релізів**](https://github.com/I0shem/lexiscrew-steampunk/releases/latest)
+
 Казуальна Android/Web-головоломка з 2D-фізикою у вінтажній естетиці **Steampunk Typewriter**: розкручуй латунні клавіші-шурупи, звільняй скляні та мідні пластини, обирай літери **по порядку** для бонусних балів, вивчай **8 мов** (**🇬🇧 EN, 🇪🇸 ES, 🇮🇹 IT, 🇵🇱 PL, 🇩🇪 DE, 🇫🇷 FR, 🇵🇹 PT, 🇨🇿 CZ**), тренуй **артиклі/роди**, закріплюй слова автоматичним інтервальним повторенням **SRS** та тримай щоденну серію завдяки **Заморозкам**.
 
 ## Готове встановлення на Android
-Завантажте актуальний файл **`lexiscrew-v3.1.0-debug.apk`** із ресурсів проєкту або зі вкладки **GitHub Actions → Build Android APK & Standalone HTML** (та [GitHub Releases](https://github.com/I0shem/lexiscrew-steampunk/releases/tag/v3.1.0)).
+Завантажте актуальний файл [lexiscrew-v3.1.0-debug.apk](https://github.com/I0shem/lexiscrew-steampunk/releases/download/v3.1.0/lexiscrew-v3.1.0-debug.apk) або [завжди актуальний APK](https://github.com/I0shem/lexiscrew-steampunk/releases/latest/download/lexiscrew-latest-debug.apk) напряму зі сторінки [GitHub Releases](https://github.com/I0shem/lexiscrew-steampunk/releases/latest) (також збирається у вкладці **GitHub Actions → Build Android APK & Standalone HTML**).
 
 ## Нове у v3.1.0
 - **8 мов у «Паспорті мов» (`13 490` записів у 18 темах)**:
