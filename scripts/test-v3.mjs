@@ -92,21 +92,24 @@ function summarizeDeck(entries) {
   };
 }
 
-test('No Russian language code or Russian-only Cyrillic characters in src/', () => {
+test('Ukrainian Cyrillic orthography and supported TargetLang list in src/', () => {
   const files = walkFiles(srcDir).filter((f) => f.endsWith('.ts') || f.endsWith('.css'));
-  const ruCharRe = /[ЫЭЪЁыэъё]/;
+  const nonUaCyrillicRe = /[ЫЭЪЁыэъё]/;
   for (const file of files) {
     const content = fs.readFileSync(file, 'utf8');
     assert.equal(
-      ruCharRe.test(content),
+      nonUaCyrillicRe.test(content),
       false,
-      `Found Russian-only Cyrillic character in ${path.relative(root, file)}`,
+      `Found non-Ukrainian Cyrillic character in ${path.relative(root, file)}`,
     );
   }
   const typesText = fs.readFileSync(path.join(srcDir, 'data', 'types.ts'), 'utf8');
   const expectedRe = new RegExp(`ALL_LANGS:\\s*TargetLang\\[\\]\\s*=\\s*\\[${EXPECTED_LANGS.map((l) => `'${l}'`).join(',\\s*')}\\]`);
   assert.match(typesText, expectedRe);
-  assert.equal(/\bru\b/.test(typesText.match(/TargetLang\s*=\s*[^;]+;/)?.[0] ?? ''), false);
+  const unionMatch = typesText.match(/export\s+type\s+TargetLang\s*=\s*([^;]+);/);
+  assert.ok(unionMatch, 'Missing TargetLang union');
+  const unionCodes = [...unionMatch[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(unionCodes, EXPECTED_LANGS);
 });
 
 test('ES/IT/PL combined decks reach >= 1500 unique words with Wordle 5/6/7 and articles', () => {
