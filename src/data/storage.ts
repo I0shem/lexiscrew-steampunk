@@ -7,6 +7,7 @@ import {
   type BoosterType,
   type DictionaryEntry,
   type DifficultyId,
+  type GameMode,
   type KeySkinId,
   type LangProfileState,
   type PlateSkinId,
@@ -99,11 +100,13 @@ export function createDefaultSave(): SaveState {
     theme: 'christmas',
     snowMode: 'on',
     difficulty: 'normal',
-    mode: 'UA_TO_EN',
+    mode: 'EN_TO_UA',
+    modeMigratedV32: true,
     track: en.track,
     soundEnabled: true,
     musicEnabled: true,
-    musicVolume: 0.75,
+    musicVolume: 0.32,
+    musicMigratedV32: true,
     hapticsEnabled: true,
     tutorialCompleted: false,
     seenMechanicTips: [],
@@ -288,6 +291,17 @@ export function loadSave(): SaveState {
 
     const dailyStreak = Math.floor(clampNum(p.dailyStreak, 0));
 
+    const modeMigratedV32 = p.modeMigratedV32 === true;
+    const loadedMode: GameMode = !modeMigratedV32
+      ? 'EN_TO_UA'
+      : p.mode === 'UA_TO_EN'
+        ? 'UA_TO_EN'
+        : 'EN_TO_UA';
+
+    const musicMigratedV32 = p.musicMigratedV32 === true;
+    const rawVol = clampNum(p.musicVolume, fb.musicVolume, 0, 1);
+    const loadedVol = !musicMigratedV32 && Math.abs(rawVol - 0.75) < 0.01 ? 0.32 : rawVol;
+
     const loaded: SaveState = {
       lang: activeLang,
       langProgress,
@@ -296,11 +310,13 @@ export function loadSave(): SaveState {
       theme: isValidTheme(p.theme) ? p.theme : fb.theme,
       snowMode: isValidSnowMode(p.snowMode) ? p.snowMode : fb.snowMode,
       difficulty: isValidDifficulty(p.difficulty) ? p.difficulty : fb.difficulty,
-      mode: p.mode === 'EN_TO_UA' ? 'EN_TO_UA' : 'UA_TO_EN',
+      mode: loadedMode,
+      modeMigratedV32: true,
       track: activeProf.track,
       soundEnabled: typeof p.soundEnabled === 'boolean' ? p.soundEnabled : true,
       musicEnabled: typeof p.musicEnabled === 'boolean' ? p.musicEnabled : true,
-      musicVolume: clampNum(p.musicVolume, fb.musicVolume, 0, 1),
+      musicVolume: loadedVol,
+      musicMigratedV32: true,
       hapticsEnabled: typeof p.hapticsEnabled === 'boolean' ? p.hapticsEnabled : true,
       tutorialCompleted: typeof p.tutorialCompleted === 'boolean' ? p.tutorialCompleted : false,
       seenMechanicTips: Array.isArray(p.seenMechanicTips) ? p.seenMechanicTips.filter((x) => typeof x === 'string') : [],
@@ -350,6 +366,13 @@ export function loadSave(): SaveState {
       ownedKeySkins: ownedKeys,
       equippedKeySkin: p.equippedKeySkin && ownedKeys.includes(p.equippedKeySkin) ? p.equippedKeySkin : 'ivory',
     };
+    if (!modeMigratedV32 || !musicMigratedV32) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
+      } catch {
+        // Ignore storage errors in sandboxed contexts
+      }
+    }
     return loaded;
   } catch {
     return fb;

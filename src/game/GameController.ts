@@ -388,6 +388,9 @@ export class GameController {
         sfx.playSteamHiss();
         this.spawnBurst(s.def.x, s.def.y, 10, '#f2e8d8', 'steam');
       },
+      onPlankImpact: (intensity) => {
+        sfx.playPlankClink(intensity);
+      },
     });
 
     this.renderer.resize(this.canvas);

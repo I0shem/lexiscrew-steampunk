@@ -1,13 +1,20 @@
 # LexiScrew — Друкарська Майстерня Слів
 
-> 📲 **Скачати APK для Android:** [**Завантажити останню версію (`lexiscrew-latest-debug.apk`)**](https://github.com/I0shem/lexiscrew-steampunk/releases/latest/download/lexiscrew-latest-debug.apk) · [**APK v3.1.0**](https://github.com/I0shem/lexiscrew-steampunk/releases/download/v3.1.0/lexiscrew-v3.1.0-debug.apk) · [**Сторінка релізів**](https://github.com/I0shem/lexiscrew-steampunk/releases/latest)
+> 📲 **Скачати APK для Android:** [**Завантажити останню версію (`lexiscrew-latest-debug.apk`)**](https://github.com/I0shem/lexiscrew-steampunk/releases/latest/download/lexiscrew-latest-debug.apk) · [**APK v3.2.0**](https://github.com/I0shem/lexiscrew-steampunk/releases/download/v3.2.0/lexiscrew-v3.2.0-debug.apk) · [**Сторінка релізів**](https://github.com/I0shem/lexiscrew-steampunk/releases/latest)
 
 Казуальна Android/Web-головоломка з 2D-фізикою у вінтажній естетиці **Steampunk Typewriter**: розкручуй латунні клавіші-шурупи, звільняй скляні та мідні пластини, обирай літери **по порядку** для бонусних балів, вивчай **8 мов** (**🇬🇧 EN, 🇪🇸 ES, 🇮🇹 IT, 🇵🇱 PL, 🇩🇪 DE, 🇫🇷 FR, 🇵🇹 PT, 🇨🇿 CZ**), тренуй **артиклі/роди**, закріплюй слова автоматичним інтервальним повторенням **SRS** та тримай щоденну серію завдяки **Заморозкам**.
 
 ## Готове встановлення на Android
-Завантажте актуальний файл [lexiscrew-v3.1.0-debug.apk](https://github.com/I0shem/lexiscrew-steampunk/releases/download/v3.1.0/lexiscrew-v3.1.0-debug.apk) або [завжди актуальний APK](https://github.com/I0shem/lexiscrew-steampunk/releases/latest/download/lexiscrew-latest-debug.apk) напряму зі сторінки [GitHub Releases](https://github.com/I0shem/lexiscrew-steampunk/releases/latest) (також збирається у вкладці **GitHub Actions → Build Android APK & Standalone HTML**).
+Завантажте актуальний файл [lexiscrew-v3.2.0-debug.apk](https://github.com/I0shem/lexiscrew-steampunk/releases/download/v3.2.0/lexiscrew-v3.2.0-debug.apk) або [завжди актуальний APK](https://github.com/I0shem/lexiscrew-steampunk/releases/latest/download/lexiscrew-latest-debug.apk) напряму зі сторінки [GitHub Releases](https://github.com/I0shem/lexiscrew-steampunk/releases/latest) (також збирається у вкладці **GitHub Actions → Build Android APK & Standalone HTML**).
 
-## Нове у v3.1.0
+## Нове у v3.2.0
+- **Режим слів за замовчуванням — одразу мовою вивчення (`EN→UA`, `ES→UA`, `DE→UA` тощо)**: гравець бачить напівпрозорі літери цільового слова (`EN_TO_UA`) із покращеним контрастом, а переклад відкривається після збору або через підказку. Режим `UA→EN` (*Спочатку переклад*) залишається доступним у Налаштуваннях, меню паузи та прямо в HUD (`modeMigratedV32`).
+- **Оновлені 3D-планки з гладкими контурами**: підвищено точність дуг капсул (`steps = 16`), заокруглених прямокутників (`8` сегментів/кут) і кіл; додано скруглення кутів для багатокутників `convexHull` і восьмикутників (`filletPolygonVertices`).
+- **Машинна деталізація планок**: локальний градієнт освітлення, що обертається разом із планкою, нижній 3D-кант товщини, справжні наскрізні отвори під гвинти (`evenodd`) із латунними люверсами, текстура шліфованого металу та орнаменти `'rivets'` і `'gear'`.
+- **Покращена 2D-фізика взаємодії (`substeps = 6`)**: зіткнення зі штифтами за нормаллю найближчого ребра з урахуванням шару (`headLayer >= p.layer`), стабільне притискання маятника без дрижання (бінарний пошук кута контакту), колізії між планками одного шару (`convexPolygonsSAT`) з передачею обертального імпульсу та тихий звук контакту дерева/латуні (`playPlankClink`).
+- **Мʼякіша й тихіша фонова музика**: дефолтна гучність знижена з `75%` до `32%` (`musicMigratedV32`), master gain зменшено до `0.14`, зріз low-pass фільтра опущено до `1650 Hz`, темп сповільнено (`1.42×`) із паузами дихання між фразами та мʼякшою атакою нот.
+
+## Попереднє у v3.1.0
 - **8 мов у «Паспорті мов» (`13 490` записів у 18 темах)**:
   - **🇬🇧 Англійська (EN)** — `6 186` слів.
   - **🇪🇸 Іспанська (ES)** — `1 833` записи (`1 724` унікальних).

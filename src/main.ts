@@ -1611,8 +1611,8 @@ function renderSettingsModal(): void {
       <div>
         <p class="section-label"><span>Режим слів</span></p>
         <div class="mode-toggle-group">
-          <button id="s-mode-ua" class="mode-btn ${save.mode === 'UA_TO_EN' ? 'active' : ''}"><strong>${langMeta.pairUaToTarget}</strong><span>Спочатку переклад</span></button>
           <button id="s-mode-en" class="mode-btn ${save.mode === 'EN_TO_UA' ? 'active' : ''}"><strong>${langMeta.pairTargetToUa}</strong><span>Одразу ${langMeta.shortCode}</span></button>
+          <button id="s-mode-ua" class="mode-btn ${save.mode === 'UA_TO_EN' ? 'active' : ''}"><strong>${langMeta.pairUaToTarget}</strong><span>Спочатку переклад</span></button>
         </div>
       </div>
 

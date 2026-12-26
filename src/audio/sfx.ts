@@ -3,6 +3,7 @@
  */
 class MechanicalAudio {
   private ctx: AudioContext | null = null;
+  private lastPlankClinkAt = 0;
   public enabled = true;
 
   private ensureContext(): AudioContext | null {
@@ -307,6 +308,27 @@ class MechanicalAudio {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.15);
+  }
+
+  public playPlankClink(intensity = 0.5): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (now - this.lastPlankClinkAt < 0.11) return;
+    this.lastPlankClinkAt = now;
+    const clamped = Math.max(0.1, Math.min(1, intensity));
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(230 + clamped * 70, now);
+    osc.frequency.exponentialRampToValueAtTime(105, now + 0.055);
+    gain.gain.setValueAtTime(0.015 + 0.028 * clamped, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+    this.playNoiseBurst(ctx, now, 0.028, 760, 0.018 * clamped);
   }
 
   private playNoiseBurst(ctx: AudioContext, start: number, duration: number, filterFreq: number, volume: number): void {

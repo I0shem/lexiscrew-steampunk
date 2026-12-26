@@ -316,10 +316,12 @@ export interface SaveState {
   snowMode: SnowMode;
   difficulty: DifficultyId;
   mode: GameMode;
+  modeMigratedV32?: boolean;
   track: VocabTrack;
   soundEnabled: boolean;
   musicEnabled: boolean;
   musicVolume: number; // 0..1
+  musicMigratedV32?: boolean;
   hapticsEnabled: boolean;
   tutorialCompleted: boolean;
   seenMechanicTips: string[];

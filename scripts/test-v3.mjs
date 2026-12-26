@@ -186,3 +186,27 @@ test('No external URLs or TTS inside src/** and standalone HTML includes v3.1 fe
     assert.ok(html.includes(needle), `standalone.html missing expected string: ${needle}`);
   }
 });
+
+test('v3.2.0 quality invariants: default mode, softer music, smooth geometry & physics', () => {
+  const storageText = fs.readFileSync(path.join(srcDir, 'data', 'storage.ts'), 'utf8');
+  assert.match(storageText, /mode:\s*'EN_TO_UA'/);
+  assert.match(storageText, /musicVolume:\s*0\.32/);
+  assert.match(storageText, /modeMigratedV32/);
+  assert.match(storageText, /musicMigratedV32/);
+
+  const levelsText = fs.readFileSync(path.join(srcDir, 'data', 'levels.ts'), 'utf8');
+  assert.match(levelsText, /const steps = 16;/);
+  assert.match(levelsText, /export function filletPolygonVertices/);
+  assert.match(levelsText, /return hull\.length >= 3 \? filletPolygonVertices/);
+
+  const physicsText = fs.readFileSync(path.join(srcDir, 'game', 'PhysicsBoard.ts'), 'utf8');
+  assert.match(physicsText, /resolveSameLayerPlankCollisions/);
+  assert.match(physicsText, /s\.def\.headLayer < p\.layer/);
+  assert.match(physicsText, /convexPolygonsSAT/);
+
+  const musicText = fs.readFileSync(path.join(srcDir, 'audio', 'music.ts'), 'utf8');
+  const gainMatch = musicText.match(/const MASTER_MAX_GAIN = ([\d.]+);/);
+  const lpMatch = musicText.match(/lp\.frequency\.value = (\d+);/);
+  assert.ok(gainMatch && Number(gainMatch[1]) <= 0.16, 'MASTER_MAX_GAIN should be <= 0.16');
+  assert.ok(lpMatch && Number(lpMatch[1]) <= 1800, 'lowpass frequency should be <= 1800 Hz');
+});

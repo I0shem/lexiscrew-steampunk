@@ -1,11 +1,14 @@
 import type { ThemeId } from '../data/types';
 
+const MASTER_MAX_GAIN = 0.14;
+const TEMPO_SCALE = 1.42;
+
 /**
  * Pure Web Audio API lookahead background music scheduler.
- * Zero external audio files, adapts immediately to the selected theme:
- * - christmas: Music-box & sleigh-bell arrangement inspired by Ukrainian "Щедрик" (G minor)
- * - dark: Mysterious Victorian clockwork waltz (D minor, 3/4)
- * - light: Cozy sunny salon harp/marimba melody (C major, 4/4)
+ * Zero external audio files, gentle ambient mix adapted to the selected theme:
+ * - christmas: Soft music-box arrangement inspired by Ukrainian "Щедрик" (G minor)
+ * - dark: Mellow Victorian clockwork waltz (D minor, 3/4)
+ * - light: Calm sunny salon harp melody (C major, 4/4)
  */
 const NOTE: Record<string, number> = {
   G2: 98.0, F2: 87.31, Eb2: 77.78, D2: 73.42, Bb2: 116.54, C3: 130.81, D3: 146.83, Eb3: 155.56,
@@ -22,48 +25,62 @@ interface NoteEvent {
   tick?: boolean;
 }
 
-// Christmas — "Щедрик" (Carol of the Bells) motif in G minor, 3/8 pulse
+// Christmas — gentle "Щедрик" (Carol of the Bells) motif in G minor with breathing pauses
 const CHRISTMAS_SEQ: NoteEvent[] = [
   { mel: 'Bb4', bass: 'G2', dur: 0.24, bell: true }, { mel: 'A4', dur: 0.16 }, { mel: 'Bb4', dur: 0.16 }, { mel: 'G4', dur: 0.24 },
   { mel: 'Bb4', bass: 'G2', dur: 0.24 }, { mel: 'A4', dur: 0.16 }, { mel: 'Bb4', dur: 0.16 }, { mel: 'G4', dur: 0.24 },
+  { dur: 0.48 },
   { mel: 'Bb4', bass: 'F2', dur: 0.24, bell: true }, { mel: 'A4', dur: 0.16 }, { mel: 'Bb4', dur: 0.16 }, { mel: 'G4', dur: 0.24 },
   { mel: 'Bb4', bass: 'Eb2', dur: 0.24 }, { mel: 'A4', dur: 0.16 }, { mel: 'Bb4', dur: 0.16 }, { mel: 'G4', dur: 0.24 },
+  { dur: 0.48 },
 
   { mel: 'D5', bass: 'G2', dur: 0.24, bell: true }, { mel: 'C5', dur: 0.16 }, { mel: 'D5', dur: 0.16 }, { mel: 'Bb4', dur: 0.24 },
   { mel: 'D5', bass: 'F2', dur: 0.24 }, { mel: 'C5', dur: 0.16 }, { mel: 'D5', dur: 0.16 }, { mel: 'Bb4', dur: 0.24 },
+  { dur: 0.48 },
   { mel: 'G5', bass: 'Eb2', dur: 0.24, bell: true }, { mel: 'G5', dur: 0.16 }, { mel: 'G5', dur: 0.16 }, { mel: 'F5', dur: 0.16 }, { mel: 'Eb5', dur: 0.16 },
   { mel: 'D5', bass: 'D2', dur: 0.24, bell: true }, { mel: 'D5', dur: 0.16 }, { mel: 'D5', dur: 0.16 }, { mel: 'C5', dur: 0.16 }, { mel: 'Bb4', dur: 0.16 },
+  { dur: 0.48 },
 
   { mel: 'C5', bass: 'C3', dur: 0.24 }, { mel: 'C5', dur: 0.16 }, { mel: 'C5', dur: 0.16 }, { mel: 'D5', dur: 0.16 }, { mel: 'C5', dur: 0.16 },
   { mel: 'G4', bass: 'D2', dur: 0.24, bell: true }, { mel: 'A4', dur: 0.16 }, { mel: 'Bb4', dur: 0.16 }, { mel: 'A4', dur: 0.24 },
+  { dur: 0.48 },
   { mel: 'D4', bass: 'D2', dur: 0.20 }, { mel: 'E4', dur: 0.16 }, { mel: 'Fs4', dur: 0.16 }, { mel: 'G4', dur: 0.20 },
   { mel: 'A4', bass: 'D2', dur: 0.20 }, { mel: 'Bb4', dur: 0.16 }, { mel: 'C5', dur: 0.20 }, { mel: 'D5', dur: 0.28, bell: true },
+  { dur: 0.48 },
 ];
 
-// Dark — Victorian Clockwork Waltz in D minor (3/4 feel)
+// Dark — mellow Victorian Clockwork Waltz in D minor (3/4 feel)
 const DARK_SEQ: NoteEvent[] = [
   { mel: 'A4', bass: 'D3', dur: 0.36, tick: true }, { mel: 'F4', dur: 0.28 }, { mel: 'D4', dur: 0.28, tick: true },
   { mel: 'Bb4', bass: 'Bb2', dur: 0.36, tick: true }, { mel: 'F4', dur: 0.28 }, { mel: 'D4', dur: 0.28, tick: true },
+  { dur: 0.48 },
   { mel: 'G4', bass: 'G3', dur: 0.36, tick: true }, { mel: 'Bb4', dur: 0.28 }, { mel: 'D5', dur: 0.28, tick: true },
   { mel: 'Cs5', bass: 'A3', dur: 0.36, tick: true }, { mel: 'A4', dur: 0.28 }, { mel: 'E4', dur: 0.28, tick: true },
+  { dur: 0.48 },
 
   { mel: 'F5', bass: 'D3', dur: 0.36, tick: true }, { mel: 'E5', dur: 0.28 }, { mel: 'D5', dur: 0.28, tick: true },
   { mel: 'C5', bass: 'C3', dur: 0.36, tick: true }, { mel: 'Bb4', dur: 0.28 }, { mel: 'A4', dur: 0.28, tick: true },
+  { dur: 0.48 },
   { mel: 'G4', bass: 'Bb2', dur: 0.36, tick: true }, { mel: 'F4', dur: 0.28 }, { mel: 'G4', dur: 0.28, tick: true },
   { mel: 'A4', bass: 'A3', dur: 0.42, tick: true }, { mel: 'E4', dur: 0.28 }, { mel: 'A4', dur: 0.28 },
+  { dur: 0.48 },
 ];
 
-// Light — Bright Victorian Salon Harp in C major
+// Light — calm Victorian Salon Harp in C major
 const LIGHT_SEQ: NoteEvent[] = [
   { mel: 'E5', bass: 'C3', dur: 0.28 }, { mel: 'C5', dur: 0.24 }, { mel: 'G4', dur: 0.24 }, { mel: 'C5', dur: 0.28 },
   { mel: 'D5', bass: 'G3', dur: 0.28 }, { mel: 'B4', dur: 0.24 }, { mel: 'G4', dur: 0.24 }, { mel: 'B4', dur: 0.28 },
+  { dur: 0.48 },
   { mel: 'C5', bass: 'A3', dur: 0.28 }, { mel: 'E5', dur: 0.24 }, { mel: 'A4', dur: 0.24 }, { mel: 'E5', dur: 0.28 },
   { mel: 'F5', bass: 'F3', dur: 0.28 }, { mel: 'C5', dur: 0.24 }, { mel: 'A4', dur: 0.24 }, { mel: 'C5', dur: 0.28 },
+  { dur: 0.48 },
 
   { mel: 'G5', bass: 'C3', dur: 0.28 }, { mel: 'E5', dur: 0.24 }, { mel: 'C5', dur: 0.24 }, { mel: 'E5', dur: 0.28 },
   { mel: 'F5', bass: 'D3', dur: 0.28 }, { mel: 'D5', dur: 0.24 }, { mel: 'A4', dur: 0.24 }, { mel: 'D5', dur: 0.28 },
+  { dur: 0.48 },
   { mel: 'E5', bass: 'G3', dur: 0.28 }, { mel: 'D5', dur: 0.24 }, { mel: 'C5', dur: 0.24 }, { mel: 'B4', dur: 0.28 },
   { mel: 'C5', bass: 'C3', dur: 0.56 }, { mel: 'G4', dur: 0.42 },
+  { dur: 0.48 },
 ];
 
 export class ThemeMusicEngine {
@@ -73,21 +90,21 @@ export class ThemeMusicEngine {
   private enabled = true;
   private started = false;
   private theme: ThemeId = 'christmas';
-  private volume = 0.75;
+  private volume = 0.32;
   private stepIndex = 0;
   private nextNoteTime = 0;
 
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.enabled ? 0.30 * this.volume : 0, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(this.enabled ? MASTER_MAX_GAIN * this.volume : 0, this.ctx.currentTime, 0.06);
     }
   }
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(enabled ? 0.30 * this.volume : 0.0, this.ctx.currentTime, 0.08);
+      this.master.gain.setTargetAtTime(enabled ? MASTER_MAX_GAIN * this.volume : 0.0, this.ctx.currentTime, 0.09);
     }
     if (enabled && this.started) {
       this.ensureContext();
@@ -126,9 +143,9 @@ export class ThemeMusicEngine {
         this.ctx = new Ctx();
         const lp = this.ctx.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = 2600;
+        lp.frequency.value = 1650;
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.enabled ? 0.24 : 0;
+        this.master.gain.value = this.enabled ? MASTER_MAX_GAIN * this.volume : 0;
         this.master.connect(lp);
         lp.connect(this.ctx.destination);
       }
@@ -144,10 +161,10 @@ export class ThemeMusicEngine {
     this.timer = window.setInterval(() => {
       if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
       const seq = this.theme === 'christmas' ? CHRISTMAS_SEQ : this.theme === 'dark' ? DARK_SEQ : LIGHT_SEQ;
-      while (this.nextNoteTime < this.ctx.currentTime + 0.22) {
+      while (this.nextNoteTime < this.ctx.currentTime + 0.25) {
         const ev = seq[this.stepIndex % seq.length];
         this.scheduleEvent(ev, this.nextNoteTime);
-        this.nextNoteTime += ev.dur;
+        this.nextNoteTime += ev.dur * TEMPO_SCALE;
         this.stepIndex = (this.stepIndex + 1) % seq.length;
       }
     }, 100);
@@ -166,31 +183,31 @@ export class ThemeMusicEngine {
     if (melFreq) {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = this.theme === 'christmas' ? 'sine' : this.theme === 'dark' ? 'triangle' : 'sine';
+      osc.type = this.theme === 'dark' ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(melFreq, time);
-      const peak = this.theme === 'light' ? 0.14 : 0.16;
-      const decay = this.theme === 'christmas' ? ev.dur * 2.1 : ev.dur * 1.85;
+      const peak = this.theme === 'light' ? 0.10 : 0.115;
+      const decay = (this.theme === 'christmas' ? ev.dur * 2.1 : ev.dur * 1.85) * TEMPO_SCALE;
       gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.linearRampToValueAtTime(peak, time + 0.012);
+      gain.gain.linearRampToValueAtTime(peak, time + 0.032);
       gain.gain.exponentialRampToValueAtTime(0.0008, time + decay);
       osc.connect(gain);
       gain.connect(this.master);
       osc.start(time);
-      osc.stop(time + decay + 0.02);
+      osc.stop(time + decay + 0.03);
 
-      // Music-box sparkle overtone for Christmas & Light
+      // Gentle music-box overtone for Christmas & Light
       if (this.theme !== 'dark') {
         const ov = this.ctx.createOscillator();
         const og = this.ctx.createGain();
         ov.type = 'sine';
         ov.frequency.setValueAtTime(melFreq * 2, time);
         og.gain.setValueAtTime(0.0001, time);
-        og.gain.linearRampToValueAtTime(this.theme === 'christmas' ? 0.055 : 0.032, time + 0.008);
-        og.gain.exponentialRampToValueAtTime(0.0006, time + decay * 0.7);
+        og.gain.linearRampToValueAtTime(this.theme === 'christmas' ? 0.018 : 0.012, time + 0.024);
+        og.gain.exponentialRampToValueAtTime(0.0006, time + decay * 0.65);
         ov.connect(og);
         og.connect(this.master);
         ov.start(time);
-        ov.stop(time + decay + 0.02);
+        ov.stop(time + decay + 0.03);
       }
     }
 
@@ -201,16 +218,15 @@ export class ThemeMusicEngine {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(bassFreq, time);
       gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.linearRampToValueAtTime(0.16, time + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.65);
+      gain.gain.linearRampToValueAtTime(0.105, time + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.78);
       osc.connect(gain);
       gain.connect(this.master);
       osc.start(time);
-      osc.stop(time + 0.7);
+      osc.stop(time + 0.85);
     }
 
     if (ev.bell && this.theme === 'christmas') {
-      // Subtle high sleigh-bell shimmer
       const len = Math.floor(this.ctx.sampleRate * 0.06);
       const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = buf.getChannelData(0);
@@ -221,7 +237,7 @@ export class ThemeMusicEngine {
       bp.type = 'highpass';
       bp.frequency.setValueAtTime(6200, time);
       const bg = this.ctx.createGain();
-      bg.gain.setValueAtTime(0.045, time);
+      bg.gain.setValueAtTime(0.015, time);
       bg.gain.exponentialRampToValueAtTime(0.0008, time + 0.06);
       src.connect(bp);
       bp.connect(bg);
@@ -232,15 +248,15 @@ export class ThemeMusicEngine {
     if (ev.tick && this.theme === 'dark') {
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      o.type = 'square';
-      o.frequency.setValueAtTime(1100, time);
-      o.frequency.exponentialRampToValueAtTime(420, time + 0.022);
-      g.gain.setValueAtTime(0.022, time);
-      g.gain.exponentialRampToValueAtTime(0.0006, time + 0.025);
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(980, time);
+      o.frequency.exponentialRampToValueAtTime(420, time + 0.025);
+      g.gain.setValueAtTime(0.008, time);
+      g.gain.exponentialRampToValueAtTime(0.0006, time + 0.028);
       o.connect(g);
       g.connect(this.master);
       o.start(time);
-      o.stop(time + 0.03);
+      o.stop(time + 0.032);
     }
   }
 }

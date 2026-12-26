@@ -18,19 +18,84 @@ import {
 } from './types';
 import { createRng, hasDiacritic, isDigraphToken, pickWordsForLengths, shuffleInPlace } from './vocabulary';
 
+const round2 = (v: number): number => Math.round(v * 100) / 100;
+
+export function filletPolygonVertices(poly: Point2D[], radius = 10, arcSegments = 5): Point2D[] {
+  const n = poly.length;
+  if (n < 3) return poly;
+  const out: Point2D[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = poly[(i - 1 + n) % n];
+    const curr = poly[i];
+    const next = poly[(i + 1) % n];
+    const v1x = prev.x - curr.x;
+    const v1y = prev.y - curr.y;
+    const v2x = next.x - curr.x;
+    const v2y = next.y - curr.y;
+    const l1 = Math.hypot(v1x, v1y);
+    const l2 = Math.hypot(v2x, v2y);
+    if (l1 < 1e-3 || l2 < 1e-3) {
+      out.push(curr);
+      continue;
+    }
+    const u1x = v1x / l1;
+    const u1y = v1y / l1;
+    const u2x = v2x / l2;
+    const u2y = v2y / l2;
+    const dot = Math.max(-0.9999, Math.min(0.9999, u1x * u2x + u1y * u2y));
+    const theta = Math.acos(dot);
+    if (theta > 2.95 || theta < 0.08) {
+      out.push(curr);
+      continue;
+    }
+    const half = theta * 0.5;
+    const tanHalf = Math.tan(half);
+    const d = Math.min(radius / tanHalf, l1 * 0.35, l2 * 0.35);
+    const rEff = d * tanHalf;
+    if (rEff < 0.5) {
+      out.push(curr);
+      continue;
+    }
+    const t1x = curr.x + u1x * d;
+    const t1y = curr.y + u1y * d;
+    const t2x = curr.x + u2x * d;
+    const t2y = curr.y + u2y * d;
+    const bisX = u1x + u2x;
+    const bisY = u1y + u2y;
+    const bisL = Math.hypot(bisX, bisY);
+    if (bisL < 1e-4) {
+      out.push(curr);
+      continue;
+    }
+    const distC = rEff / Math.sin(half);
+    const cx = curr.x + (bisX / bisL) * distC;
+    const cy = curr.y + (bisY / bisL) * distC;
+    const a1 = Math.atan2(t1y - cy, t1x - cx);
+    const a2 = Math.atan2(t2y - cy, t2x - cx);
+    let da = a2 - a1;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    for (let s = 0; s <= arcSegments; s++) {
+      const a = a1 + (da * s) / arcSegments;
+      out.push({ x: round2(cx + Math.cos(a) * rEff), y: round2(cy + Math.sin(a) * rEff) });
+    }
+  }
+  return out;
+}
+
 export function capsuleVertices(x1: number, y1: number, x2: number, y2: number, halfW: number): Point2D[] {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const baseAngle = Math.atan2(dy, dx);
   const pts: Point2D[] = [];
-  const steps = 6;
+  const steps = 16;
   for (let i = 0; i <= steps; i++) {
     const a = baseAngle - Math.PI / 2 + (Math.PI * i) / steps;
-    pts.push({ x: Math.round((x2 + Math.cos(a) * halfW) * 10) / 10, y: Math.round((y2 + Math.sin(a) * halfW) * 10) / 10 });
+    pts.push({ x: round2(x2 + Math.cos(a) * halfW), y: round2(y2 + Math.sin(a) * halfW) });
   }
   for (let i = 0; i <= steps; i++) {
     const a = baseAngle + Math.PI / 2 + (Math.PI * i) / steps;
-    pts.push({ x: Math.round((x1 + Math.cos(a) * halfW) * 10) / 10, y: Math.round((y1 + Math.sin(a) * halfW) * 10) / 10 });
+    pts.push({ x: round2(x1 + Math.cos(a) * halfW), y: round2(y1 + Math.sin(a) * halfW) });
   }
   return pts;
 }
@@ -47,21 +112,22 @@ export function roundedRectVertices(cx: number, cy: number, w: number, h: number
   ];
   const pts: Point2D[] = [];
   for (const c of corners) {
-    for (let i = 0; i <= 3; i++) {
-      const a = c.start + ((Math.PI / 2) * i) / 3;
-      pts.push({ x: Math.round((c.x + Math.cos(a) * cr) * 10) / 10, y: Math.round((c.y + Math.sin(a) * cr) * 10) / 10 });
+    for (let i = 0; i <= 8; i++) {
+      const a = c.start + ((Math.PI / 2) * i) / 8;
+      pts.push({ x: round2(c.x + Math.cos(a) * cr), y: round2(c.y + Math.sin(a) * cr) });
     }
   }
   return pts;
 }
 
 export function regularPolyVertices(cx: number, cy: number, rx: number, ry: number, sides: number, offsetAngle = 0): Point2D[] {
+  const effectiveSides = sides >= 12 ? Math.max(sides, 28) : sides;
   const pts: Point2D[] = [];
-  for (let i = 0; i < sides; i++) {
-    const a = offsetAngle + (Math.PI * 2 * i) / sides;
-    pts.push({ x: Math.round((cx + Math.cos(a) * rx) * 10) / 10, y: Math.round((cy + Math.sin(a) * ry) * 10) / 10 });
+  for (let i = 0; i < effectiveSides; i++) {
+    const a = offsetAngle + (Math.PI * 2 * i) / effectiveSides;
+    pts.push({ x: round2(cx + Math.cos(a) * rx), y: round2(cy + Math.sin(a) * ry) });
   }
-  return pts;
+  return sides === 8 ? filletPolygonVertices(pts, 5, 3) : pts;
 }
 
 export function convexHull(points: Point2D[]): Point2D[] {
@@ -81,7 +147,8 @@ export function convexHull(points: Point2D[]): Point2D[] {
   }
   upper.pop();
   lower.pop();
-  return lower.concat(upper);
+  const hull = lower.concat(upper);
+  return hull.length >= 3 ? filletPolygonVertices(hull, 10, 5) : hull;
 }
 
 export function pointInPolygon(pt: Point2D, poly: Point2D[]): boolean {

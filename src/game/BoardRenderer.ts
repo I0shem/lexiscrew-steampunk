@@ -527,52 +527,72 @@ export class BoardRenderer {
     const { ctx } = this;
     const palette = (plateSkin !== 'default' && SKIN_LAYERS[plateSkin]) || THEME_LAYERS[theme];
     const style = palette[p.layer % palette.length];
-    const verts = p.worldVerts;
+    const verts = p.localVerts;
     if (verts.length < 3) return;
 
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    const path = new Path2D();
-    path.moveTo(verts[0].x, verts[0].y);
+    const holeR = 9.4;
+    let lMinX = Infinity, lMinY = Infinity, lMaxX = -Infinity, lMaxY = -Infinity;
+    const outerPath = new Path2D();
+    outerPath.moveTo(verts[0].x, verts[0].y);
     for (const v of verts) {
-      path.lineTo(v.x, v.y);
-      if (v.x < minX) minX = v.x;
-      if (v.y < minY) minY = v.y;
-      if (v.x > maxX) maxX = v.x;
-      if (v.y > maxY) maxY = v.y;
+      outerPath.lineTo(v.x, v.y);
+      if (v.x < lMinX) lMinX = v.x;
+      if (v.y < lMinY) lMinY = v.y;
+      if (v.x > lMaxX) lMaxX = v.x;
+      if (v.y > lMaxY) lMaxY = v.y;
     }
-    path.closePath();
+    outerPath.closePath();
+
+    const platePath = new Path2D(outerPath);
+    for (const h of p.holes) {
+      platePath.moveTo(h.lx + holeR, h.ly);
+      platePath.arc(h.lx, h.ly, holeR, 0, Math.PI * 2, true);
+    }
+
+    const lw = lMaxX - lMinX;
+    const lh = lMaxY - lMinY;
+    const cos = Math.cos(p.angle);
+    const sin = Math.sin(p.angle);
+    // Transform fixed world extrusion (1.2, 3.6) into plank-local space
+    const ex = 1.2 * cos + 3.6 * sin;
+    const ey = -1.2 * sin + 3.6 * cos;
 
     ctx.save();
-    ctx.shadowColor = theme === 'light' ? 'rgba(40, 24, 10, 0.25)' : 'rgba(0, 0, 0, 0.48)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 5 + p.layer * 1.4;
+    ctx.translate(p.cx, p.cy);
+    ctx.rotate(p.angle);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    const grad = ctx.createLinearGradient(minX, minY, maxX, maxY);
+    // 3D extruded bottom thickness rim + ambient drop shadow
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.shadowColor = theme === 'light' ? 'rgba(40, 24, 10, 0.24)' : 'rgba(0, 0, 0, 0.46)';
+    ctx.shadowBlur = 11;
+    ctx.shadowOffsetY = 4 + p.layer * 1.2;
+    ctx.fillStyle = style.inner;
+    ctx.fill(platePath, 'evenodd');
+    ctx.restore();
+
+    // Base local-space gradient fill (rotates naturally with the plank)
+    const grad = ctx.createLinearGradient(lMinX, lMinY, lMaxX, lMaxY);
     grad.addColorStop(0, style.fillTop);
     grad.addColorStop(1, style.fillBot);
     ctx.fillStyle = grad;
-    ctx.fill(path);
+    ctx.fill(platePath, 'evenodd');
 
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-
+    // Interior surface details clipped cleanly with punched-out holes
     ctx.save();
-    ctx.clip(path);
+    ctx.clip(platePath, 'evenodd');
 
     if (plateSkin === 'candy') {
       ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle - Math.PI / 4);
+      ctx.rotate(-Math.PI / 4);
       ctx.fillStyle = 'rgba(255, 246, 234, 0.24)';
       for (let x = -220; x < 220; x += 28) {
         ctx.fillRect(x, -220, 12, 440);
       }
       ctx.restore();
     } else if (plateSkin === 'stained') {
-      ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle);
       ctx.strokeStyle = 'rgba(248, 214, 120, 0.35)';
       ctx.lineWidth = 1.6;
       for (let x = -140; x <= 140; x += 36) {
@@ -583,11 +603,7 @@ export class BoardRenderer {
         ctx.lineTo(x, 120);
         ctx.stroke();
       }
-      ctx.restore();
     } else if (plateSkin === 'crystal') {
-      ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       ctx.beginPath();
       ctx.moveTo(-140, -24);
@@ -596,11 +612,7 @@ export class BoardRenderer {
       ctx.lineTo(-40, 90);
       ctx.closePath();
       ctx.fill();
-      ctx.restore();
     } else if (plateSkin === 'clockwork_gold') {
-      ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle);
       ctx.strokeStyle = 'rgba(255, 240, 180, 0.34)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -614,11 +626,9 @@ export class BoardRenderer {
         ctx.lineTo(-28 + Math.cos(a) * 39, Math.sin(a) * 39);
         ctx.stroke();
       }
-      ctx.restore();
     } else if (plateSkin === 'aurora') {
       ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle - 0.35);
+      ctx.rotate(-0.35);
       const aur = ctx.createLinearGradient(-150, 0, 150, 0);
       aur.addColorStop(0, 'rgba(72, 232, 184, 0)');
       aur.addColorStop(0.35, 'rgba(72, 232, 184, 0.25)');
@@ -629,46 +639,108 @@ export class BoardRenderer {
       ctx.restore();
     }
 
-    const sheen = ctx.createLinearGradient(minX, minY, maxX, maxY);
-    sheen.addColorStop(0, 'rgba(255, 246, 224, 0.22)');
-    sheen.addColorStop(0.28, 'rgba(255, 246, 224, 0.04)');
-    sheen.addColorStop(0.5, 'rgba(255, 246, 224, 0.14)');
-    sheen.addColorStop(0.56, 'rgba(255, 246, 224, 0)');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(minX - 4, minY - 4, maxX - minX + 8, maxY - minY + 8);
+    // Subtle longitudinal brushed metal/glass grain lines
+    ctx.strokeStyle = 'rgba(255, 248, 232, 0.05)';
+    ctx.lineWidth = 1;
+    if (lw >= lh) {
+      for (let y = lMinY + 6; y < lMaxY; y += 7) {
+        ctx.beginPath();
+        ctx.moveTo(lMinX - 4, y);
+        ctx.lineTo(lMaxX + 4, y);
+        ctx.stroke();
+      }
+    } else {
+      for (let x = lMinX + 6; x < lMaxX; x += 7) {
+        ctx.beginPath();
+        ctx.moveTo(x, lMinY - 4);
+        ctx.lineTo(x, lMaxY + 4);
+        ctx.stroke();
+      }
+    }
 
+    // Multi-stop specular glass/brass sheen
+    const sheen = ctx.createLinearGradient(lMinX, lMinY, lMaxX, lMaxY);
+    sheen.addColorStop(0, 'rgba(255, 248, 230, 0.24)');
+    sheen.addColorStop(0.24, 'rgba(255, 248, 230, 0.05)');
+    sheen.addColorStop(0.48, 'rgba(255, 248, 230, 0.16)');
+    sheen.addColorStop(0.55, 'rgba(255, 248, 230, 0)');
+    sheen.addColorStop(0.88, 'rgba(255, 248, 230, 0.09)');
+    sheen.addColorStop(1, 'rgba(255, 248, 230, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(lMinX - 4, lMinY - 4, lw + 8, lh + 8);
+
+    // Engraved ornaments in local plank coordinates
     if (p.ornament === 'dial') {
-      ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle);
-      ctx.strokeStyle = 'rgba(248, 229, 178, 0.34)';
+      const dialR = Math.min(lw, lh) * 0.34;
+      ctx.strokeStyle = 'rgba(248, 229, 178, 0.36)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(20, dialR), 0, Math.PI * 2);
       ctx.stroke();
+      const tickOuter = Math.max(20, dialR);
       for (let i = 0; i < 12; i++) {
         const a = (Math.PI * 2 * i) / 12;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 66, Math.sin(a) * 66);
-        ctx.lineTo(Math.cos(a) * 74, Math.sin(a) * 74);
+        ctx.moveTo(Math.cos(a) * (tickOuter - 7), Math.sin(a) * (tickOuter - 7));
+        ctx.lineTo(Math.cos(a) * tickOuter, Math.sin(a) * tickOuter);
         ctx.stroke();
       }
-      ctx.restore();
-    } else if (p.ornament === 'stripe') {
-      ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle);
-      ctx.strokeStyle = 'rgba(255, 232, 186, 0.2)';
-      ctx.lineWidth = 2;
+    } else if (p.ornament === 'gear') {
+      ctx.strokeStyle = 'rgba(250, 228, 174, 0.34)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-120, 0);
-      ctx.lineTo(120, 0);
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 21, Math.sin(a) * 21);
+        ctx.lineTo(Math.cos(a) * 26, Math.sin(a) * 26);
+        ctx.stroke();
+      }
+    } else if (p.ornament === 'stripe') {
+      ctx.strokeStyle = 'rgba(255, 236, 192, 0.28)';
+      ctx.lineWidth = 1.4;
+      if (lw >= lh) {
+        ctx.beginPath();
+        ctx.moveTo(lMinX + 8, -3.5);
+        ctx.lineTo(lMaxX - 8, -3.5);
+        ctx.moveTo(lMinX + 8, 3.5);
+        ctx.lineTo(lMaxX - 8, 3.5);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-3.5, lMinY + 8);
+        ctx.lineTo(-3.5, lMaxY - 8);
+        ctx.moveTo(3.5, lMinY + 8);
+        ctx.lineTo(3.5, lMaxY - 8);
+        ctx.stroke();
+      }
+    } else if (p.ornament === 'rivets') {
+      const targetCount = Math.min(8, Math.max(4, Math.round((lw + lh) / 48)));
+      const step = Math.max(1, Math.floor(verts.length / targetCount));
+      for (let i = 0; i < verts.length; i += step) {
+        const v = verts[i];
+        const dist = Math.hypot(v.x, v.y) || 1;
+        const rx = v.x - (v.x / dist) * 9;
+        const ry = v.y - (v.y / dist) * 9;
+        if (p.holes.some((h) => Math.hypot(h.lx - rx, h.ly - ry) < 18)) continue;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = style.rivet;
+        ctx.fill();
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = 'rgba(20, 12, 6, 0.55)';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(rx - 0.6, ry - 0.6, 0.75, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 250, 232, 0.65)';
+        ctx.fill();
+      }
     } else if (p.ornament === 'holly') {
-      ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle);
       ctx.strokeStyle = 'rgba(248, 222, 146, 0.38)';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 6]);
@@ -677,18 +749,23 @@ export class BoardRenderer {
       ctx.quadraticCurveTo(0, 26, 90, 12);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.restore();
     } else if (p.ornament === 'star') {
-      ctx.save();
-      ctx.translate(p.cx, p.cy);
-      ctx.rotate(p.angle);
       ctx.fillStyle = 'rgba(255, 238, 160, 0.38)';
       this.traceStar(22, 10, 5);
       ctx.fill();
-      ctx.restore();
     }
+
+    // Crisp inner bevel highlight along top edge inside clip
+    ctx.save();
+    ctx.translate(1, 1.2);
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(255, 250, 232, 0.28)';
+    ctx.stroke(outerPath);
     ctx.restore();
 
+    ctx.restore();
+
+    // Beveled outer rim
     ctx.lineWidth = isHammerTarget ? 3.5 : p.highlightTimer > 0 ? 3.2 : 2.2;
     ctx.strokeStyle = isHammerTarget
       ? '#f7cf73'
@@ -697,23 +774,35 @@ export class BoardRenderer {
         : hammerArmed
           ? 'rgba(247, 207, 115, 0.6)'
           : style.rim;
-    ctx.stroke(path);
+    ctx.stroke(outerPath);
 
-    ctx.lineWidth = 0.8;
+    ctx.lineWidth = 0.85;
     ctx.strokeStyle = style.inner;
-    ctx.stroke(path);
+    ctx.stroke(outerPath);
 
-    const cos = Math.cos(p.angle);
-    const sin = Math.sin(p.angle);
+    // Machined brass grommets around each real punched-out screw hole
     for (const h of p.holes) {
-      const wx = p.cx + h.lx * cos - h.ly * sin;
-      const wy = p.cy + h.lx * sin + h.ly * cos;
+      const ringOuter = 12.5;
+      const gGrad = ctx.createLinearGradient(h.lx - ringOuter, h.ly - ringOuter, h.lx + ringOuter, h.ly + ringOuter);
+      gGrad.addColorStop(0, style.rivet);
+      gGrad.addColorStop(0.55, style.rim);
+      gGrad.addColorStop(1, style.inner);
       ctx.beginPath();
-      ctx.arc(wx, wy, 11, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(18, 12, 8, 0.45)';
-      ctx.fill();
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = style.rivet;
+      ctx.arc(h.lx, h.ly, ringOuter, 0, Math.PI * 2);
+      ctx.arc(h.lx, h.ly, holeR, 0, Math.PI * 2, true);
+      ctx.fillStyle = gGrad;
+      ctx.fill('evenodd');
+
+      ctx.beginPath();
+      ctx.arc(h.lx, h.ly, holeR, 0, Math.PI * 2);
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(18, 12, 6, 0.62)';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(h.lx, h.ly, ringOuter, 0, Math.PI * 2);
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = 'rgba(255, 248, 224, 0.42)';
       ctx.stroke();
     }
 
