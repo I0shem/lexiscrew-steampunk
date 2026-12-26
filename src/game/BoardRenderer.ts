@@ -18,6 +18,7 @@ export interface Particle {
 export interface FlyingKeyEffect {
   token: string;
   isDigraph: boolean;
+  isDiacritic?: boolean;
   startX: number;
   startY: number;
   targetX: number;
@@ -197,7 +198,7 @@ export class BoardRenderer {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(1 - 0.18 * t, 1 - 0.18 * t);
-      this.drawKeycapGraphic(fk.token, fk.isDigraph, false, false, false, 0, false, null, fk.toBuffer, state.keySkin);
+      this.drawKeycapGraphic(fk.token, fk.isDigraph, false, false, false, 0, false, null, fk.toBuffer, state.keySkin, fk.isDiacritic);
       ctx.restore();
     }
 
@@ -778,6 +779,7 @@ export class BoardRenderer {
       s.steamMoves,
       false,
       keySkin,
+      s.def.isDiacritic,
     );
 
     ctx.restore();
@@ -794,6 +796,7 @@ export class BoardRenderer {
     steamMoves: number | null,
     isBufferTint: boolean,
     keySkin: KeySkinId,
+    isDiacritic = false,
   ): void {
     const { ctx } = this;
     const rx = isDigraph ? 26 : 19;
@@ -827,7 +830,11 @@ export class BoardRenderer {
     }
 
     const bezel = ctx.createLinearGradient(-rx, -ry, rx, ry);
-    if (keySkin === 'festive') {
+    if (isDiacritic && !frosted && !locked) {
+      bezel.addColorStop(0, '#fff3b8');
+      bezel.addColorStop(0.5, '#e0a526');
+      bezel.addColorStop(1, '#7c4d08');
+    } else if (keySkin === 'festive') {
       bezel.addColorStop(0, '#58c28a');
       bezel.addColorStop(0.5, '#2b7a52');
       bezel.addColorStop(1, '#184a31');
@@ -873,6 +880,10 @@ export class BoardRenderer {
     } else if (locked) {
       cap.addColorStop(0, '#c8a982');
       cap.addColorStop(1, '#6c4d2e');
+    } else if (isDiacritic && keySkin !== 'obsidian' && keySkin !== 'celestial') {
+      cap.addColorStop(0, '#fff9d6');
+      cap.addColorStop(0.75, '#f4df9e');
+      cap.addColorStop(1, '#d4a644');
     } else if (keySkin === 'obsidian') {
       cap.addColorStop(0, '#3e3834');
       cap.addColorStop(0.75, '#211d1b');
@@ -906,6 +917,13 @@ export class BoardRenderer {
     ctx.beginPath();
     ctx.ellipse(0, 0, rx - 4.4, ry - 4.4, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isDiacritic && !frosted && !locked) {
+      ctx.fillStyle = '#fff8c9';
+      ctx.beginPath();
+      ctx.arc(0, -ry + 3.2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

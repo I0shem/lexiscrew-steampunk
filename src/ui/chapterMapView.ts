@@ -1,6 +1,8 @@
 import { CHAPTERS, KEY_SKINS, PLATE_SKINS, getCampaignClearedCount, isExpertUnlocked } from '../data/progression';
+import { getTotalCampaignStars } from '../data/retention';
+import { getDueReviewWords } from '../data/srs';
 import { getLevelMeta } from '../data/levels';
-import { ALL_TRACKS, DIFFICULTY_META, EXPERT_UNLOCK_LEVELS, TRACK_META, type DifficultyId, type SaveState, type VocabTrack } from '../data/types';
+import { ALL_TRACKS, DIFFICULTY_META, EXPERT_UNLOCK_LEVELS, LANG_META, TRACK_META, type DifficultyId, type SaveState, type VocabTrack } from '../data/types';
 import { ICONS } from './icons';
 
 const DIFF_KEYS: DifficultyId[] = ['easy', 'normal', 'hard'];
@@ -44,8 +46,12 @@ export function renderChapterMapScreen(
     onSelectTrack: (track: VocabTrack) => void;
     onLaunchLevel: (levelId: number) => void;
     onLaunchExpert: (expertId: number) => void;
+    onLaunchReview?: () => void;
   },
 ): void {
+  const langMeta = LANG_META[save.lang];
+  const starsTotal = getTotalCampaignStars(save);
+  const dueCount = getDueReviewWords(save).length;
   const safeIdx = Math.max(0, Math.min(CHAPTERS.length - 1, activeChapterIdx));
   const chapter = CHAPTERS[safeIdx];
   const clearedTotal = getCampaignClearedCount(save);
@@ -161,9 +167,15 @@ export function renderChapterMapScreen(
   container.innerHTML = `
     <div class="screen-header">
       <button id="btn-map-back" class="icon-btn" title="До меню">${ICONS.back}</button>
-      <h1 class="screen-title">Мапа глав</h1>
-      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <h1 class="screen-title">Мапа глав ${langMeta.flag}</h1>
+      <span class="gear-badge" title="Зібрано зірок">★ ${starsTotal.earned}/${starsTotal.max}</span>
     </div>
+
+    ${
+      dueCount > 0 && callbacks.onLaunchReview
+        ? `<button id="btn-map-review" class="secondary-btn" style="font-size:12px;padding:7px 12px;border-color:var(--brass-bright);">🔁 Черга повторення: ${dueCount} сл. чекають</button>`
+        : ''
+    }
 
     <div class="chap-tabs-row">${chapterTabsHtml}</div>
 
@@ -201,6 +213,7 @@ export function renderChapterMapScreen(
   `;
 
   document.getElementById('btn-map-back')!.onclick = callbacks.onBack;
+  document.getElementById('btn-map-review')?.addEventListener('click', () => callbacks.onLaunchReview?.());
   container.querySelectorAll<HTMLButtonElement>('[data-cidx]').forEach((b) => {
     b.onclick = () => callbacks.onSelectChapter(Number(b.dataset.cidx));
   });

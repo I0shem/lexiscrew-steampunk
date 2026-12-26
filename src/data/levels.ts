@@ -12,9 +12,11 @@ import {
   type PreparedLevel,
   type RunType,
   type ScrewBlueprint,
+  type TargetLang,
   type VocabTrack,
+  type VocabWord,
 } from './types';
-import { createRng, isDigraphToken, pickWordsForLengths, shuffleInPlace } from './vocabulary';
+import { createRng, hasDiacritic, isDigraphToken, pickWordsForLengths, shuffleInPlace } from './vocabulary';
 
 export function capsuleVertices(x1: number, y1: number, x2: number, y2: number, halfW: number): Point2D[] {
   const dx = x2 - x1;
@@ -785,17 +787,46 @@ export function getBlitzWaveBlueprint(waveIndex: number): LevelBlueprint {
   };
 }
 
+export function getReviewSessionBlueprint(
+  wordCount: number,
+  difficulty: DifficultyId,
+  seed: number,
+): LevelBlueprint {
+  const candidates = wordCount >= 4 ? [12, 14, 16, 18, 22, 24, 28] : [4, 6, 8, 9, 11, 13];
+  const baseId = candidates[Math.abs(seed) % candidates.length];
+  const base = getLevelBlueprint(baseId, difficulty);
+  return {
+    ...base,
+    id: 6000 + (Math.abs(seed) % 900),
+    title: 'Черга повторення',
+    subtitle: 'Інтервальне закріплення слів',
+    isBoss: false,
+    bossIndex: undefined,
+    isExpert: false,
+    rewardGears: 45,
+  };
+}
+
 export function prepareLevel(
   blueprint: LevelBlueprint,
   track: VocabTrack,
   difficulty: DifficultyId,
   runSeed: number,
   runType: RunType = 'campaign',
+  lang: TargetLang = 'en',
+  preferredWords?: VocabWord[],
 ): PreparedLevel {
   const plankMap = new Map<string, PlankBlueprint>();
   for (const p of blueprint.planks) plankMap.set(p.id, p);
 
-  const { words, wordTokens } = pickWordsForLengths(track, blueprint.wordLengths, blueprint.allowDigraphs, runSeed);
+  const { words, wordTokens } = pickWordsForLengths(
+    track,
+    blueprint.wordLengths,
+    blueprint.allowDigraphs,
+    runSeed,
+    lang,
+    preferredWords,
+  );
   const rng = createRng(runSeed + 31337);
 
   const groupIndices = new Map<number, number[]>();
@@ -854,6 +885,7 @@ export function prepareLevel(
         ...item.screw,
         token: tok.token,
         isDigraph: isDigraphToken(tok.token),
+        isDiacritic: hasDiacritic(tok.token),
         targetWordIndex: tok.wordIndex,
         headLayer: item.headLayer,
         index: item.index,
@@ -869,6 +901,7 @@ export function prepareLevel(
     track,
     difficulty,
     runType,
+    lang,
     dailyDateKey: blueprint.dailyDateKey,
     adventDay: blueprint.adventDay,
     words,

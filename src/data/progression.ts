@@ -159,6 +159,30 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'advent_3', title: 'Дух Різдва', desc: 'Відкрий 3 віконця Адвент-календаря', rewardGears: 55, isUnlocked: (s) => s.claimedAdventDoors.length >= 3 },
   { id: 'skin_1', title: 'Естет Майстерні', desc: 'Придбай або відкрий будь-який новий скін', rewardGears: 50, isUnlocked: (s) => s.ownedPlateSkins.length > 1 || s.ownedKeySkins.length > 1 },
   { id: 'expert_1', title: 'Експерт Словотвору', desc: 'Пройди перший рівень режиму Експерт (50+)', rewardGears: 150, isUnlocked: (s) => Object.keys(s.expertLevels).length >= 1 },
+  {
+    id: 'polyglot_2',
+    title: 'Поліглот Майстерні',
+    desc: 'Відкрий слова щонайменше у 2 різних мовах',
+    rewardGears: 80,
+    isUnlocked: (s) => {
+      const counts = (['en', 'es', 'it', 'pl'] as const).map((lg) =>
+        lg === s.lang ? Object.keys(s.dictionary).length : Object.keys(s.langProgress?.[lg]?.dictionary ?? {}).length,
+      );
+      return counts.filter((c) => c > 0).length >= 2;
+    },
+  },
+  { id: 'srs_review_3', title: 'Майстер Памʼяті', desc: 'Пройди 3 сесії інтервального повторення', rewardGears: 70, isUnlocked: (s) => s.reviewsCompleted >= 3 },
+  {
+    id: 'stars_30',
+    title: 'Зоряний Механік',
+    desc: 'Збери 30 зірок ★★★ на мапі кампанії',
+    rewardGears: 90,
+    isUnlocked: (s) => {
+      let sum = 0;
+      for (let i = 1; i <= 50; i++) sum += s.levels[i]?.bestStars ?? 0;
+      return sum >= 30;
+    },
+  },
 ];
 
 export interface AdventDoorDef {

@@ -1,5 +1,6 @@
-import { ALL_TRACKS, type VocabTrack, type VocabWord } from './types';
+import { ALL_TRACKS, type TargetLang, type VocabTrack, type VocabWord } from './types';
 import { EXTRA_VOCAB_RAW } from './vocabExpansion';
+import { MULTILANG_STARTER_WORDS, MULTILANG_VOCAB } from './multilangVocab';
 
 function mk(track: VocabTrack, pairs: ReadonlyArray<[string, string]>): VocabWord[] {
   const seen = new Set<string>();
@@ -551,18 +552,53 @@ export const VOCABULARY: Record<VocabTrack, VocabWord[]> = ALL_TRACKS.reduce(
 
 export const ALL_WORDS: VocabWord[] = ALL_TRACKS.flatMap((track) => VOCABULARY[track]);
 
-const DIGRAPHS = ['ING', 'TH', 'SH', 'CH', 'OO', 'EE', 'CK', 'EA', 'OR', 'ER', 'PH', 'QU'] as const;
+const ALL_WORDS_BY_LANG: Record<TargetLang, VocabWord[]> = {
+  en: ALL_WORDS,
+  es: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.es[t]),
+  it: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.it[t]),
+  pl: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.pl[t]),
+};
 
-export function tokenizeWord(en: string, allowDigraphs: boolean): string[] {
-  const upper = en.toUpperCase();
+export function getVocabularyForLang(lang: TargetLang): Record<VocabTrack, VocabWord[]> {
+  return lang === 'en' ? VOCABULARY : MULTILANG_VOCAB[lang];
+}
+
+export function getAllWordsForLang(lang: TargetLang): VocabWord[] {
+  return ALL_WORDS_BY_LANG[lang];
+}
+
+export function getStarterPracticeWords(lang: TargetLang): VocabWord[] {
+  return MULTILANG_STARTER_WORDS[lang];
+}
+
+export function formatWordWithArticle(word: Pick<VocabWord, 'en' | 'article'>): string {
+  return word.article ? `${word.en} (${word.article})` : word.en;
+}
+
+const DIGRAPHS_BY_LANG: Record<TargetLang, readonly string[]> = {
+  en: ['ING', 'TH', 'SH', 'CH', 'OO', 'EE', 'CK', 'EA', 'OR', 'ER', 'PH', 'QU'],
+  es: ['CH', 'LL', 'RR', 'QU', 'GU', 'ÓN'],
+  it: ['GLI', 'GN', 'SC', 'CH', 'GH', 'ZZ'],
+  pl: ['SZ', 'CZ', 'RZ', 'DZ', 'DŹ', 'DŻ', 'CH', 'ŚĆ'],
+};
+
+export const DIACRITIC_RE = /[ÁÉÍÓÚÜÑÀÈÌÒÙĄĆĘŁŃŚŹŻ]/u;
+
+export function hasDiacritic(token: string): boolean {
+  return DIACRITIC_RE.test(token);
+}
+
+export function tokenizeWord(word: string, allowDigraphs: boolean, lang: TargetLang = 'en'): string[] {
+  const upper = word.toUpperCase();
   if (!allowDigraphs) return upper.split('');
+  const digraphs = DIGRAPHS_BY_LANG[lang];
   const tokens: string[] = [];
   let i = 0;
   let digraphCount = 0;
   while (i < upper.length) {
     let matched: string | null = null;
     if (digraphCount < 2) {
-      for (const dg of DIGRAPHS) {
+      for (const dg of digraphs) {
         if (upper.startsWith(dg, i) && upper.length - dg.length >= 2) {
           matched = dg;
           break;
@@ -585,8 +621,14 @@ export function isDigraphToken(token: string): boolean {
   return token.length > 1;
 }
 
-export function getWordlePool(length: 5 | 6 | 7, track: 'ALL' | VocabTrack): VocabWord[] {
-  const src = track === 'ALL' ? ALL_WORDS : VOCABULARY[track];
+export function getWordlePool(
+  length: 5 | 6 | 7,
+  track: 'ALL' | VocabTrack,
+  lang: TargetLang = 'en',
+): VocabWord[] {
+  const langVocab = getVocabularyForLang(lang);
+  const langAll = getAllWordsForLang(lang);
+  const src = track === 'ALL' ? langAll : langVocab[track];
   const seen = new Set<string>();
   const out: VocabWord[] = [];
   for (const w of src) {
@@ -596,7 +638,7 @@ export function getWordlePool(length: 5 | 6 | 7, track: 'ALL' | VocabTrack): Voc
     }
   }
   if (out.length === 0) {
-    for (const w of ALL_WORDS) {
+    for (const w of langAll) {
       if (w.en.length === length && !seen.has(w.en)) {
         seen.add(w.en);
         out.push(w);
@@ -611,13 +653,18 @@ export function pickWordsForLengths(
   targetLengths: number[],
   allowDigraphs: boolean,
   seed: number,
+  lang: TargetLang = 'en',
+  preferredWords?: VocabWord[],
 ): { words: VocabWord[]; wordTokens: string[][] } {
   const rng = createRng(seed);
-  const pool = [...VOCABULARY[track]];
+  const langVocab = getVocabularyForLang(lang);
+  const langAll = getAllWordsForLang(lang);
+  const pool = [...langVocab[track]];
   shuffleInPlace(pool, rng);
-  const backupPool = [...ALL_WORDS.filter((w) => w.track !== track)];
+  const backupPool = [...langAll.filter((w) => w.track !== track)];
   shuffleInPlace(backupPool, rng);
 
+  const prefList = preferredWords ? [...preferredWords] : [];
   const usedEn = new Set<string>();
   const words: VocabWord[] = [];
   const wordTokens: string[][] = [];
@@ -630,7 +677,7 @@ export function pickWordsForLengths(
       if (candidate) return;
       for (const w of list) {
         if (usedEn.has(w.en)) continue;
-        const toks = tokenizeWord(w.en, dg);
+        const toks = tokenizeWord(w.en, dg, lang);
         if (toks.length === desiredLen && (!requireDg || toks.some(isDigraphToken))) {
           candidate = w;
           candidateTokens = toks;
@@ -639,6 +686,10 @@ export function pickWordsForLengths(
       }
     };
 
+    if (prefList.length > 0) {
+      tryList(prefList, allowDigraphs, false);
+      if (allowDigraphs) tryList(prefList, false, false);
+    }
     if (allowDigraphs) tryList(pool, true, true);
     tryList(pool, allowDigraphs, false);
     if (allowDigraphs) tryList(pool, false, false);
@@ -646,9 +697,9 @@ export function pickWordsForLengths(
     if (allowDigraphs) tryList(backupPool, false, false);
 
     if (!candidate) {
-      for (const w of pool) {
+      for (const w of [...prefList, ...pool, ...backupPool]) {
         if (usedEn.has(w.en)) continue;
-        const toks = tokenizeWord(w.en, false);
+        const toks = tokenizeWord(w.en, false, lang);
         if (Math.abs(toks.length - desiredLen) <= 1) {
           candidate = w;
           candidateTokens = toks.slice(0, desiredLen);
@@ -658,20 +709,28 @@ export function pickWordsForLengths(
     }
 
     if (!candidate) {
-      candidate = { id: `${track}:GEAR`, en: 'GEAR', ua: 'Шестерня', track };
+      const fallback = MULTILANG_STARTER_WORDS[lang][0];
+      candidate = { ...fallback, id: `${lang}:${track}:${fallback.en}`, track };
       candidateTokens = candidate.en.split('');
     }
 
     usedEn.add(candidate.en);
-    words.push(candidate);
+    words.push(candidate.lang ? candidate : { ...candidate, lang });
     wordTokens.push(candidateTokens);
   }
 
   return { words, wordTokens };
 }
 
-export function getQuizOptions(target: VocabWord, track: VocabTrack, seed: number): string[] {
+export function getQuizOptions(
+  target: VocabWord,
+  track: VocabTrack,
+  seed: number,
+  lang: TargetLang = target.lang ?? 'en',
+): string[] {
   const rng = createRng(seed);
+  const langVocab = getVocabularyForLang(lang);
+  const langAll = getAllWordsForLang(lang);
   const distractors: string[] = [];
   const seenUa = new Set<string>([target.ua.toLowerCase()]);
 
@@ -688,20 +747,15 @@ export function getQuizOptions(target: VocabWord, track: VocabTrack, seed: numbe
     }
   };
 
-  addFrom(VOCABULARY[track]);
-  if (distractors.length < 3) addFrom(ALL_WORDS);
+  addFrom(langVocab[track] ?? []);
+  if (distractors.length < 3) addFrom(langAll);
 
   const options = [target.ua, ...distractors];
   shuffleInPlace(options, rng);
   return options;
 }
 
-export const STARTER_PRACTICE_WORDS: VocabWord[] = [
-  { id: 'XMAS:CAROL', en: 'CAROL', ua: 'Колядка', track: 'XMAS' },
-  { id: 'XMAS:STAR', en: 'STAR', ua: 'Зірка', track: 'XMAS' },
-  { id: 'A2:BRASS', en: 'BRASS', ua: 'Латунь', track: 'B1' },
-  { id: 'B1:GEAR', en: 'GEAR', ua: 'Шестерня', track: 'B1' },
-];
+export const STARTER_PRACTICE_WORDS: VocabWord[] = MULTILANG_STARTER_WORDS.en;
 
 export function createRng(seed: number): () => number {
   let s = seed >>> 0;

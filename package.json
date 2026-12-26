@@ -1,12 +1,13 @@
 {
   "name": "lexiscrew-steampunk",
   "private": true,
-  "version": "2.5.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "build:standalone": "npm run build && node scripts/build-standalone.mjs",
+    "test": "node scripts/test-v3.mjs",
     "cap:sync": "npm run build && npx cap sync android",
     "apk:debug": "npm run cap:sync && ./android/gradlew -p android assembleDebug",
     "preview": "vite preview"

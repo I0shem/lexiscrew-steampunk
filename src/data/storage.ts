@@ -1,32 +1,107 @@
+import { recordWordReview } from './srs';
 import {
+  ALL_LANGS,
   ALL_TRACKS,
+  MASTERY_MAX,
+  STREAK_FREEZE_MAX,
   type BoosterType,
   type DictionaryEntry,
   type DifficultyId,
   type KeySkinId,
+  type LangProfileState,
   type PlateSkinId,
   type SaveState,
   type SnowMode,
+  type TargetLang,
   type ThemeId,
   type VocabTrack,
   type VocabWord,
 } from './types';
 
-const STORAGE_KEY = 'lexiscrew_steampunk_save_v4';
-const LEGACY_KEYS = ['lexiscrew_steampunk_save_v3', 'lexiscrew_steampunk_save_v2', 'lexiscrew_steampunk_save_v1'];
+const STORAGE_KEY = 'lexiscrew_steampunk_save_v5';
+const LEGACY_KEYS = [
+  'lexiscrew_steampunk_save_v4',
+  'lexiscrew_steampunk_save_v3',
+  'lexiscrew_steampunk_save_v2',
+  'lexiscrew_steampunk_save_v1',
+];
 
 const VALID_PLATES: PlateSkinId[] = ['default', 'stained', 'candy', 'copper', 'crystal', 'clockwork_gold', 'aurora'];
 const VALID_KEYS: KeySkinId[] = ['ivory', 'obsidian', 'royal_gold', 'festive', 'celestial', 'diamond'];
 
-export function createDefaultSave(): SaveState {
+export function createDefaultLangProfile(lang: TargetLang): LangProfileState {
   return {
+    track: lang === 'en' ? 'XMAS' : 'A1',
+    levels: {},
+    highestUnlockedLevel: 1,
+    expertLevels: {},
+    highestExpertLevel: 1,
+    dictionary: {},
+    wordleWins: 0,
+    wordlePlayed: 0,
+    wordleStreak: 0,
+    wordleBestStreak: 0,
+    lastWordleDailyDate: null,
+  };
+}
+
+function createEmptyLangProgressMap(): Record<TargetLang, LangProfileState> {
+  return {
+    en: createDefaultLangProfile('en'),
+    es: createDefaultLangProfile('es'),
+    it: createDefaultLangProfile('it'),
+    pl: createDefaultLangProfile('pl'),
+  };
+}
+
+function syncActiveToLangProfile(save: SaveState): void {
+  if (!save.langProgress) {
+    save.langProgress = createEmptyLangProgressMap();
+  }
+  save.langProgress[save.lang] = {
+    track: save.track,
+    levels: save.levels,
+    highestUnlockedLevel: save.highestUnlockedLevel,
+    expertLevels: save.expertLevels,
+    highestExpertLevel: save.highestExpertLevel,
+    dictionary: save.dictionary,
+    wordleWins: save.wordleWins,
+    wordlePlayed: save.wordlePlayed,
+    wordleStreak: save.wordleStreak,
+    wordleBestStreak: save.wordleBestStreak,
+    lastWordleDailyDate: save.lastWordleDailyDate,
+  };
+}
+
+function applyLangProfileToActive(save: SaveState, lang: TargetLang): void {
+  const prof = save.langProgress[lang] ?? createDefaultLangProfile(lang);
+  save.lang = lang;
+  save.track = prof.track;
+  save.levels = prof.levels;
+  save.highestUnlockedLevel = prof.highestUnlockedLevel;
+  save.expertLevels = prof.expertLevels;
+  save.highestExpertLevel = prof.highestExpertLevel;
+  save.dictionary = prof.dictionary;
+  save.wordleWins = prof.wordleWins;
+  save.wordlePlayed = prof.wordlePlayed;
+  save.wordleStreak = prof.wordleStreak;
+  save.wordleBestStreak = prof.wordleBestStreak;
+  save.lastWordleDailyDate = prof.lastWordleDailyDate;
+}
+
+export function createDefaultSave(): SaveState {
+  const langProgress = createEmptyLangProgressMap();
+  const en = langProgress.en;
+  return {
+    lang: 'en',
+    langProgress,
     gears: 160,
     hints: 3,
     theme: 'christmas',
     snowMode: 'on',
     difficulty: 'normal',
     mode: 'UA_TO_EN',
-    track: 'XMAS',
+    track: en.track,
     soundEnabled: true,
     musicEnabled: true,
     musicVolume: 0.75,
@@ -34,11 +109,11 @@ export function createDefaultSave(): SaveState {
     tutorialCompleted: false,
     seenMechanicTips: [],
     boosters: { drill: 2, magnet: 2, hammer: 2, magnifier: 2 },
-    levels: {},
-    highestUnlockedLevel: 1,
-    expertLevels: {},
-    highestExpertLevel: 1,
-    dictionary: {},
+    levels: en.levels,
+    highestUnlockedLevel: en.highestUnlockedLevel,
+    expertLevels: en.expertLevels,
+    highestExpertLevel: en.highestExpertLevel,
+    dictionary: en.dictionary,
     bossRecords: {},
     claimedAchievements: [],
     perfectQuizCount: 0,
@@ -47,14 +122,24 @@ export function createDefaultSave(): SaveState {
     bestOrderStreak: 0,
     blitzBestScore: 0,
     blitzBestWords: 0,
-    wordleWins: 0,
-    wordlePlayed: 0,
-    wordleStreak: 0,
-    wordleBestStreak: 0,
-    lastWordleDailyDate: null,
+    wordleWins: en.wordleWins,
+    wordlePlayed: en.wordlePlayed,
+    wordleStreak: en.wordleStreak,
+    wordleBestStreak: en.wordleBestStreak,
+    lastWordleDailyDate: en.lastWordleDailyDate,
     trainerCorrect: 0,
     trainerBestStreak: 0,
     dailyStreak: 0,
+    bestDailyStreak: 0,
+    streakFreezes: 1,
+    lastActivityDate: null,
+    lastFreezeUsedDate: null,
+    dailyXp: 0,
+    dailyXpDate: null,
+    dailyXpGoal: 50,
+    dailyGoalClaimedDate: null,
+    totalXp: 0,
+    reviewsCompleted: 0,
     lastDailyCompletedDate: null,
     completedDailyDates: [],
     claimedAdventDoors: [],
@@ -63,6 +148,10 @@ export function createDefaultSave(): SaveState {
     ownedKeySkins: ['ivory'],
     equippedKeySkin: 'ivory',
   };
+}
+
+function isValidLang(l: unknown): l is TargetLang {
+  return typeof l === 'string' && ALL_LANGS.includes(l as TargetLang);
 }
 
 function isValidTheme(t: unknown): t is ThemeId {
@@ -81,8 +170,59 @@ function isValidTrack(t: unknown): t is VocabTrack {
   return typeof t === 'string' && ALL_TRACKS.includes(t as VocabTrack);
 }
 
+function isValidXpGoal(g: unknown): g is 30 | 50 | 100 {
+  return g === 30 || g === 50 || g === 100;
+}
+
 function clampNum(v: unknown, fb: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fb;
+}
+
+function sanitizeDictionary(raw: unknown, defaultLang: TargetLang): Record<string, DictionaryEntry> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, DictionaryEntry> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, Partial<DictionaryEntry>>)) {
+    if (!v || typeof v !== 'object' || typeof v.en !== 'string' || typeof v.ua !== 'string') continue;
+    const mappedTrack = (v.track as string) === 'A2_B1' ? 'B1' : v.track;
+    out[k] = {
+      wordId: typeof v.wordId === 'string' ? v.wordId : k,
+      en: v.en,
+      ua: v.ua,
+      track: isValidTrack(mappedTrack) ? mappedTrack : 'A1',
+      lang: isValidLang(v.lang) ? v.lang : defaultLang,
+      article: typeof v.article === 'string' ? v.article : undefined,
+      mastery: Math.floor(clampNum(v.mastery, 0, 0, MASTERY_MAX)),
+      seenCount: Math.max(1, Math.floor(clampNum(v.seenCount, 1))),
+      correctQuizCount: Math.floor(clampNum(v.correctQuizCount, 0)),
+      wrongCount: Math.floor(clampNum(v.wrongCount, 0)),
+      srsIntervalDays: clampNum(v.srsIntervalDays, 0, 0, 365),
+      srsEase: clampNum(v.srsEase, 2.3, 1.3, 2.8),
+      nextReviewAt: clampNum(v.nextReviewAt, 0),
+      streakCorrect: Math.floor(clampNum(v.streakCorrect, 0)),
+      lastSeenAt: clampNum(v.lastSeenAt, Date.now()),
+    };
+  }
+  return out;
+}
+
+function sanitizeLangProfile(raw: unknown, lang: TargetLang): LangProfileState {
+  const fb = createDefaultLangProfile(lang);
+  if (!raw || typeof raw !== 'object') return fb;
+  const p = raw as Partial<Omit<LangProfileState, 'track'>> & { track?: string };
+  const mappedTrack = p.track === 'A2_B1' ? 'B1' : p.track;
+  return {
+    track: isValidTrack(mappedTrack) ? mappedTrack : fb.track,
+    levels: p.levels && typeof p.levels === 'object' ? p.levels : {},
+    highestUnlockedLevel: Math.max(1, Math.floor(clampNum(p.highestUnlockedLevel, 1))),
+    expertLevels: p.expertLevels && typeof p.expertLevels === 'object' ? p.expertLevels : {},
+    highestExpertLevel: Math.max(1, Math.floor(clampNum(p.highestExpertLevel, 1))),
+    dictionary: sanitizeDictionary(p.dictionary, lang),
+    wordleWins: Math.floor(clampNum(p.wordleWins, 0)),
+    wordlePlayed: Math.floor(clampNum(p.wordlePlayed, 0)),
+    wordleStreak: Math.floor(clampNum(p.wordleStreak, 0)),
+    wordleBestStreak: Math.floor(clampNum(p.wordleBestStreak, 0)),
+    lastWordleDailyDate: typeof p.lastWordleDailyDate === 'string' ? p.lastWordleDailyDate : null,
+  };
 }
 
 export function loadSave(): SaveState {
@@ -99,8 +239,40 @@ export function loadSave(): SaveState {
       }
     }
     if (!raw) return fb;
-    const p = JSON.parse(raw) as Partial<Omit<SaveState, 'track'>> & { track?: string };
+    const p = JSON.parse(raw) as Partial<Omit<SaveState, 'track' | 'langProgress'>> & {
+      track?: string;
+      langProgress?: Partial<Record<TargetLang, unknown>>;
+    };
+
+    const activeLang: TargetLang = isValidLang(p.lang) ? p.lang : 'en';
     const mappedTrack = p.track === 'A2_B1' ? 'B1' : p.track;
+
+    const langProgress = createEmptyLangProgressMap();
+    if (p.langProgress && typeof p.langProgress === 'object') {
+      for (const lg of ALL_LANGS) {
+        langProgress[lg] = sanitizeLangProfile(p.langProgress[lg], lg);
+      }
+    } else {
+      // Legacy v1-v4 migration: store existing progress under English profile
+      langProgress.en = sanitizeLangProfile(
+        {
+          track: mappedTrack,
+          levels: p.levels,
+          highestUnlockedLevel: p.highestUnlockedLevel,
+          expertLevels: p.expertLevels,
+          highestExpertLevel: p.highestExpertLevel,
+          dictionary: p.dictionary,
+          wordleWins: p.wordleWins,
+          wordlePlayed: p.wordlePlayed,
+          wordleStreak: p.wordleStreak,
+          wordleBestStreak: p.wordleBestStreak,
+          lastWordleDailyDate: p.lastWordleDailyDate,
+        },
+        'en',
+      );
+    }
+
+    const activeProf = langProgress[activeLang];
     const ownedPlates = Array.isArray(p.ownedPlateSkins)
       ? Array.from(new Set(['default' as PlateSkinId, ...p.ownedPlateSkins.filter((s): s is PlateSkinId => VALID_PLATES.includes(s))]))
       : fb.ownedPlateSkins;
@@ -114,14 +286,18 @@ export function loadSave(): SaveState {
     );
     if (lastDaily) dailySet.add(lastDaily);
 
-    return {
+    const dailyStreak = Math.floor(clampNum(p.dailyStreak, 0));
+
+    const loaded: SaveState = {
+      lang: activeLang,
+      langProgress,
       gears: Math.floor(clampNum(p.gears, fb.gears)),
       hints: Math.floor(clampNum(p.hints, fb.hints)),
       theme: isValidTheme(p.theme) ? p.theme : fb.theme,
       snowMode: isValidSnowMode(p.snowMode) ? p.snowMode : fb.snowMode,
       difficulty: isValidDifficulty(p.difficulty) ? p.difficulty : fb.difficulty,
       mode: p.mode === 'EN_TO_UA' ? 'EN_TO_UA' : 'UA_TO_EN',
-      track: isValidTrack(mappedTrack) ? mappedTrack : fb.track,
+      track: activeProf.track,
       soundEnabled: typeof p.soundEnabled === 'boolean' ? p.soundEnabled : true,
       musicEnabled: typeof p.musicEnabled === 'boolean' ? p.musicEnabled : true,
       musicVolume: clampNum(p.musicVolume, fb.musicVolume, 0, 1),
@@ -134,11 +310,11 @@ export function loadSave(): SaveState {
         hammer: Math.floor(clampNum(p.boosters?.hammer, 2)),
         magnifier: Math.floor(clampNum(p.boosters?.magnifier, 2)),
       },
-      levels: p.levels && typeof p.levels === 'object' ? p.levels : {},
-      highestUnlockedLevel: Math.max(1, Math.floor(clampNum(p.highestUnlockedLevel, 1))),
-      expertLevels: p.expertLevels && typeof p.expertLevels === 'object' ? p.expertLevels : {},
-      highestExpertLevel: Math.max(1, Math.floor(clampNum(p.highestExpertLevel, 1))),
-      dictionary: p.dictionary && typeof p.dictionary === 'object' ? p.dictionary : {},
+      levels: activeProf.levels,
+      highestUnlockedLevel: activeProf.highestUnlockedLevel,
+      expertLevels: activeProf.expertLevels,
+      highestExpertLevel: activeProf.highestExpertLevel,
+      dictionary: activeProf.dictionary,
       bossRecords: p.bossRecords && typeof p.bossRecords === 'object' ? p.bossRecords : {},
       claimedAchievements: Array.isArray(p.claimedAchievements) ? p.claimedAchievements.filter((x) => typeof x === 'string') : [],
       perfectQuizCount: Math.floor(clampNum(p.perfectQuizCount, 0)),
@@ -147,14 +323,24 @@ export function loadSave(): SaveState {
       bestOrderStreak: Math.floor(clampNum(p.bestOrderStreak, 0)),
       blitzBestScore: Math.floor(clampNum(p.blitzBestScore, 0)),
       blitzBestWords: Math.floor(clampNum(p.blitzBestWords, 0)),
-      wordleWins: Math.floor(clampNum(p.wordleWins, 0)),
-      wordlePlayed: Math.floor(clampNum(p.wordlePlayed, 0)),
-      wordleStreak: Math.floor(clampNum(p.wordleStreak, 0)),
-      wordleBestStreak: Math.floor(clampNum(p.wordleBestStreak, 0)),
-      lastWordleDailyDate: typeof p.lastWordleDailyDate === 'string' ? p.lastWordleDailyDate : null,
+      wordleWins: activeProf.wordleWins,
+      wordlePlayed: activeProf.wordlePlayed,
+      wordleStreak: activeProf.wordleStreak,
+      wordleBestStreak: activeProf.wordleBestStreak,
+      lastWordleDailyDate: activeProf.lastWordleDailyDate,
       trainerCorrect: Math.floor(clampNum(p.trainerCorrect, 0)),
       trainerBestStreak: Math.floor(clampNum(p.trainerBestStreak, 0)),
-      dailyStreak: Math.floor(clampNum(p.dailyStreak, 0)),
+      dailyStreak,
+      bestDailyStreak: Math.max(dailyStreak, Math.floor(clampNum(p.bestDailyStreak, dailyStreak))),
+      streakFreezes: Math.floor(clampNum(p.streakFreezes, fb.streakFreezes, 0, STREAK_FREEZE_MAX)),
+      lastActivityDate: typeof p.lastActivityDate === 'string' ? p.lastActivityDate : lastDaily,
+      lastFreezeUsedDate: typeof p.lastFreezeUsedDate === 'string' ? p.lastFreezeUsedDate : null,
+      dailyXp: Math.floor(clampNum(p.dailyXp, 0)),
+      dailyXpDate: typeof p.dailyXpDate === 'string' ? p.dailyXpDate : null,
+      dailyXpGoal: isValidXpGoal(p.dailyXpGoal) ? p.dailyXpGoal : fb.dailyXpGoal,
+      dailyGoalClaimedDate: typeof p.dailyGoalClaimedDate === 'string' ? p.dailyGoalClaimedDate : null,
+      totalXp: Math.floor(clampNum(p.totalXp, 0)),
+      reviewsCompleted: Math.floor(clampNum(p.reviewsCompleted, 0)),
       lastDailyCompletedDate: lastDaily,
       completedDailyDates: Array.from(dailySet),
       claimedAdventDoors: Array.isArray(p.claimedAdventDoors) ? p.claimedAdventDoors.filter((n) => typeof n === 'number') : [],
@@ -163,6 +349,7 @@ export function loadSave(): SaveState {
       ownedKeySkins: ownedKeys,
       equippedKeySkin: p.equippedKeySkin && ownedKeys.includes(p.equippedKeySkin) ? p.equippedKeySkin : 'ivory',
     };
+    return loaded;
   } catch {
     return fb;
   }
@@ -170,13 +357,32 @@ export function loadSave(): SaveState {
 
 export function persistSave(save: SaveState): void {
   try {
+    syncActiveToLangProfile(save);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
   } catch {
     // Ignore storage errors in sandboxed iframes
   }
 }
 
+export function switchActiveLanguage(save: SaveState, newLang: TargetLang): void {
+  if (save.lang === newLang) return;
+  syncActiveToLangProfile(save);
+  applyLangProfileToActive(save, newLang);
+  persistSave(save);
+}
+
+export function getTotalLearnedWordsAllLangs(save: SaveState): Record<TargetLang, number> {
+  syncActiveToLangProfile(save);
+  return {
+    en: Object.keys(save.langProgress.en.dictionary).length,
+    es: Object.keys(save.langProgress.es.dictionary).length,
+    it: Object.keys(save.langProgress.it.dictionary).length,
+    pl: Object.keys(save.langProgress.pl.dictionary).length,
+  };
+}
+
 export function exportSaveCode(save: SaveState): string {
+  syncActiveToLangProfile(save);
   const json = JSON.stringify(save);
   const bytes = new TextEncoder().encode(json);
   let bin = '';
@@ -193,9 +399,24 @@ export function importSaveCode(code: string): SaveState | null {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const json = new TextDecoder().decode(bytes);
-    const parsed = JSON.parse(json) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.gears !== 'number') return null;
-    localStorage.setItem(STORAGE_KEY, json);
+    return importSaveJson(json);
+  } catch {
+    return null;
+  }
+}
+
+export function exportSaveJson(save: SaveState): string {
+  syncActiveToLangProfile(save);
+  return JSON.stringify({ app: 'LexiScrew', schemaVersion: 5, exportedAt: new Date().toISOString(), data: save }, null, 2);
+}
+
+export function importSaveJson(rawJson: string): SaveState | null {
+  try {
+    const parsed = JSON.parse(rawJson.trim()) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const payload = (parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed) as Record<string, unknown>;
+    if (typeof payload.gears !== 'number') return null;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     return loadSave();
   } catch {
     return null;
@@ -208,29 +429,9 @@ export function upsertDictionaryWord(
   deltaMastery: number,
   quizCorrect = false,
 ): DictionaryEntry {
-  const existing = save.dictionary[word.id];
-  const now = Date.now();
-  if (existing) {
-    existing.seenCount += 1;
-    existing.lastSeenAt = now;
-    if (quizCorrect) existing.correctQuizCount += 1;
-    existing.mastery = Math.max(0, Math.min(3, existing.mastery + deltaMastery));
-    persistSave(save);
-    return existing;
-  }
-  const entry: DictionaryEntry = {
-    wordId: word.id,
-    en: word.en,
-    ua: word.ua,
-    track: word.track,
-    mastery: Math.max(0, Math.min(3, deltaMastery)),
-    seenCount: 1,
-    correctQuizCount: quizCorrect ? 1 : 0,
-    lastSeenAt: now,
-  };
-  save.dictionary[word.id] = entry;
-  persistSave(save);
-  return entry;
+  const quality: 0 | 1 | 2 | 3 = quizCorrect ? (deltaMastery >= 2 ? 3 : 2) : deltaMastery <= 0 ? 0 : 1;
+  const extra = deltaMastery >= 2 ? deltaMastery - 1 : 0;
+  return recordWordReview(save, word, quality, extra);
 }
 
 export function addBoosterCharge(save: SaveState, booster: BoosterType, amount: number): void {

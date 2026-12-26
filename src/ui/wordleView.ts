@@ -1,8 +1,23 @@
 import { getWordContextPair } from '../data/contextSentences';
 import { getLocalDateKey, isExpertUnlocked } from '../data/progression';
-import { persistSave, upsertDictionaryWord } from '../data/storage';
-import { ALL_TRACKS, TRACK_META, type SaveState, type VocabTrack, type VocabWord } from '../data/types';
-import { ALL_WORDS, createRng, getWordlePool } from '../data/vocabulary';
+import { recordLearningActivity } from '../data/retention';
+import { recordWordReview } from '../data/srs';
+import { persistSave } from '../data/storage';
+import {
+  ALL_TRACKS,
+  LANG_META,
+  TRACK_META,
+  type SaveState,
+  type TargetLang,
+  type VocabTrack,
+  type VocabWord,
+} from '../data/types';
+import {
+  createRng,
+  formatWordWithArticle,
+  getAllWordsForLang,
+  getWordlePool,
+} from '../data/vocabulary';
 import { sfx } from '../audio/sfx';
 import { haptics } from '../audio/haptics';
 import { ICONS } from './icons';
@@ -11,6 +26,7 @@ type LetterEval = 'correct' | 'present' | 'absent';
 export type WordleLength = 5 | 6 | 7;
 
 export interface WordleState {
+  lang: TargetLang;
   length: WordleLength;
   track: 'ALL' | VocabTrack;
   isDaily: boolean;
@@ -31,12 +47,39 @@ export interface WordleState {
 
 const MAX_ATTEMPTS = 6;
 const WORDLE_LETTER_HINT_COST = 15;
-const KB_ROWS = [
-  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-  ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
-];
-const ALL_WORD_SET = new Set(ALL_WORDS.map((w) => w.en));
+
+const KB_ROWS_BY_LANG: Record<TargetLang, string[][]> = {
+  en: [
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
+  es: [
+    ['Á', 'É', 'Í', 'Ó', 'Ú', 'Ü'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ñ'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
+  it: [
+    ['À', 'È', 'É', 'Ì', 'Ò', 'Ù'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
+  pl: [
+    ['Ą', 'Ć', 'Ę', 'Ł', 'Ń', 'Ó', 'Ś', 'Ź', 'Ż'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
+};
+
+const VOWELS_RE = /[AEIOUYÁÉÍÓÚÜÀÈÌÒÙĄĘ]/u;
+const WORD_LETTER_RE = /^[A-ZÁÉÍÓÚÜÑÀÈÌÒÙĄĆĘŁŃŚŹŻ]$/u;
+
+function getWordSetForLang(lang: TargetLang): Set<string> {
+  return new Set(getAllWordsForLang(lang).map((w) => w.en));
+}
 
 export function createWordleState(
   save: SaveState,
@@ -44,10 +87,11 @@ export function createWordleState(
   track: 'ALL' | VocabTrack = 'ALL',
   isDaily = false,
 ): WordleState {
-  const pool = getWordlePool(length, track);
+  const lang = save.lang;
+  const pool = getWordlePool(length, track, lang);
   let target: VocabWord;
   if (isDaily) {
-    const dk = getLocalDateKey();
+    const dk = `${lang}:${getLocalDateKey()}`;
     let h = 0;
     for (let i = 0; i < dk.length; i++) h = (h * 31 + dk.charCodeAt(i)) >>> 0;
     target = pool[h % pool.length];
@@ -58,6 +102,7 @@ export function createWordleState(
     target = pickPool[Math.floor(rng() * pickPool.length)];
   }
   return {
+    lang,
     length,
     track,
     isDaily,
@@ -102,8 +147,9 @@ function rankState(s: LetterEval): number {
 }
 
 function buildShareText(state: WordleState): string {
+  const langMeta = LANG_META[state.lang];
   const tries = state.status === 'won' ? `${state.guesses.length}/${MAX_ATTEMPTS}` : `X/${MAX_ATTEMPTS}`;
-  const header = `LexiScrew СловоДрук (${state.isDaily ? 'Слово дня' : `${state.length} літер`}) ${tries}`;
+  const header = `LexiScrew СловоДрук ${langMeta.flag} (${state.isDaily ? 'Слово дня' : `${state.length} літер`}) ${tries}`;
   const rows = state.evals.map((row) =>
     row.map((cell) => (cell === 'correct' ? '🟩' : cell === 'present' ? '🟨' : '⬛')).join(''),
   );
@@ -164,8 +210,9 @@ export function applyWordleInput(
       return;
     }
     const guess = state.currentGuess;
-    if (!ALL_WORD_SET.has(guess) && !/[AEIOUY]/.test(guess)) {
-      state.message = 'Введи коректне англійське слово.';
+    const wordSet = getWordSetForLang(state.lang);
+    if (!wordSet.has(guess) && !VOWELS_RE.test(guess)) {
+      state.message = `Введи коректне слово (${LANG_META[state.lang].label.toLowerCase()}).`;
       state.shakeRow = true;
       sfx.playBlocked();
       haptics.blocked();
@@ -203,7 +250,8 @@ export function applyWordleInput(
       save.wordleStreak += 1;
       save.wordleBestStreak = Math.max(save.wordleBestStreak, save.wordleStreak);
       if (state.isDaily) save.lastWordleDailyDate = getLocalDateKey();
-      upsertDictionaryWord(save, state.target, 2, true);
+      recordWordReview(save, state.target, state.revealedLetterIndex !== null ? 2 : 3, 1);
+      recordLearningActivity(save, 20);
       persistSave(save);
       sfx.playWordVictoryChord();
       haptics.victory();
@@ -212,7 +260,8 @@ export function applyWordleInput(
       save.wordlePlayed += 1;
       save.wordleStreak = 0;
       if (state.isDaily) save.lastWordleDailyDate = getLocalDateKey();
-      upsertDictionaryWord(save, state.target, 1, false);
+      recordWordReview(save, state.target, 0);
+      recordLearningActivity(save, 8);
       persistSave(save);
       sfx.playOrderPenalty();
       haptics.blocked();
@@ -226,7 +275,7 @@ export function applyWordleInput(
     return;
   }
 
-  if (/^[A-Z]$/.test(k) && state.currentGuess.length < state.length) {
+  if (WORD_LETTER_RE.test(k) && state.currentGuess.length < state.length) {
     state.currentGuess += k;
     state.message = '';
     sfx.playWordleKey();
@@ -245,6 +294,8 @@ export function renderWordleScreen(
     onRerender: () => void;
   },
 ): void {
+  const langMeta = LANG_META[state.lang];
+  const langAllWords = getAllWordsForLang(state.lang);
   const expertOpen = isExpertUnlocked(save);
   const trackOpts: Array<'ALL' | VocabTrack> = [
     'ALL',
@@ -274,11 +325,12 @@ export function renderWordleScreen(
   const todayDone = save.lastWordleDailyDate === getLocalDateKey();
   const revealedChar = state.revealedLetterIndex !== null ? state.target.en[state.revealedLetterIndex] : null;
   const maxGridWidth = state.length === 7 ? '366px' : state.length === 6 ? '348px' : '296px';
+  const kbRows = KB_ROWS_BY_LANG[state.lang];
 
   container.innerHTML = `
     <div class="screen-header">
       <button id="btn-wordle-back" class="icon-btn" title="До меню">${ICONS.back}</button>
-      <h1 class="screen-title">СловоДрук</h1>
+      <h1 class="screen-title">СловоДрук ${langMeta.flag}</h1>
       <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
     </div>
 
@@ -290,7 +342,7 @@ export function renderWordleScreen(
         <button id="w-len-7" class="filter-pill ${!state.isDaily && state.length === 7 ? 'active' : ''}">7 літер</button>
       </div>
       <select id="w-track" class="wordle-select" aria-label="Тема слів">
-        ${trackOpts.map((tk) => `<option value="${tk}" ${state.track === tk ? 'selected' : ''}>${tk === 'ALL' ? `Усі теми (${ALL_WORDS.length})` : TRACK_META[tk].label}</option>`).join('')}
+        ${trackOpts.map((tk) => `<option value="${tk}" ${state.track === tk ? 'selected' : ''}>${tk === 'ALL' ? `Усі теми (${langAllWords.length})` : TRACK_META[tk].label}</option>`).join('')}
       </select>
     </div>
 
@@ -304,11 +356,11 @@ export function renderWordleScreen(
     ${state.contextShown || state.translationShown || state.revealedLetterIndex !== null ? `
       <div class="wordle-clue-box">
         ${state.contextShown ? `
-          <div class="context-line-en">🇬🇧 <em>${ctxPair.en}</em></div>
+          <div class="context-line-en">${langMeta.flag} <em>${ctxPair.en}</em></div>
           <div class="context-sentence-ua">🇺🇦 ${ctxPair.ua}</div>
         ` : ''}
         ${state.revealedLetterIndex !== null ? `<div>💡 Літера <strong>#${state.revealedLetterIndex + 1}</strong>: <strong>«${revealedChar}»</strong></div>` : ''}
-        ${state.translationShown ? `<div>Переклад: <strong>${state.target.ua}</strong></div>` : ''}
+        ${state.translationShown ? `<div>Переклад: <strong>${state.target.ua}</strong>${state.target.article ? ` <span class="grammar-tag">${state.target.article}</span>` : ''}</div>` : ''}
       </div>
     ` : ''}
 
@@ -318,9 +370,9 @@ export function renderWordleScreen(
 
     ${state.status !== 'playing' ? `
       <div class="brass-panel wordle-result ${state.status === 'won' ? 'won' : 'lost'}">
-        <strong>${state.status === 'won' ? `✦ Відгадано! +${state.rewardGears} ⚙ ✦` : 'Спроби вичерпано'}</strong>
-        <div class="wordle-answer">${state.target.en} — <span>${state.target.ua}</span> <small>(${TRACK_META[state.target.track].label})</small></div>
-        <div class="dict-context">🇬🇧 ${fullCtx.en}</div>
+        <strong>${state.status === 'won' ? `✦ Відгадано! +${state.rewardGears} ⚙ · +20 XP ✦` : 'Спроби вичерпано · +8 XP'}</strong>
+        <div class="wordle-answer">${formatWordWithArticle(state.target)} — <span>${state.target.ua}</span> <small>(${TRACK_META[state.target.track].label})</small></div>
+        <div class="dict-context">${langMeta.flag} ${fullCtx.en}</div>
         <div class="dict-context-ua">🇺🇦 ${fullCtx.ua}</div>
         ${state.shareFeedback ? `<div class="wordle-share-note">${state.shareFeedback}</div>` : ''}
         <div class="modal-actions-row" style="margin-top:6px;">
@@ -331,12 +383,13 @@ export function renderWordleScreen(
       </div>
     ` : `
       <div class="wordle-kb">
-        ${KB_ROWS.map((row) => `
-          <div class="wordle-kb-row">
+        ${kbRows.map((row, ri) => `
+          <div class="wordle-kb-row ${state.lang !== 'en' && ri === 0 ? 'diacritic-row' : ''}">
             ${row.map((k) => {
               const st = state.keyStates[k];
               const cls = ['w-key'];
               if (k === 'ENTER' || k === 'BACK') cls.push('wide');
+              if (state.lang !== 'en' && ri === 0) cls.push('diacritic-key');
               if (st) cls.push(`w-${st}`);
               return `<button class="${cls.join(' ')}" data-wkey="${k}">${k === 'BACK' ? '⌫' : k === 'ENTER' ? 'OK' : k}</button>`;
             }).join('')}

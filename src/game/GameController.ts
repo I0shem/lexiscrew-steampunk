@@ -18,8 +18,10 @@ import {
   type PreparedLevel,
   type RunType,
   type SaveState,
+  type TargetLang,
   type ThemeId,
   type VocabTrack,
+  type VocabWord,
 } from '../data/types';
 import { getWordContextPair } from '../data/contextSentences';
 import {
@@ -28,11 +30,13 @@ import {
   getDailyChallengeBlueprint,
   getExpertLevelBlueprint,
   getLevelBlueprint,
+  getReviewSessionBlueprint,
   prepareLevel,
 } from '../data/levels';
 import { getCleanComboMultiplier, getLocalDateKey } from '../data/progression';
+import { getDueReviewWords } from '../data/srs';
 import { addBoosterCharge, persistSave } from '../data/storage';
-import { isDigraphToken } from '../data/vocabulary';
+import { getAllWordsForLang, hasDiacritic, isDigraphToken } from '../data/vocabulary';
 import { sfx } from '../audio/sfx';
 import { haptics } from '../audio/haptics';
 import { BoardRenderer, type FlyingKeyEffect, type Particle } from './BoardRenderer';
@@ -41,6 +45,7 @@ import { PhysicsBoard, type ActiveScrew } from './PhysicsBoard';
 export interface BufferItem {
   token: string;
   isDigraph: boolean;
+  isDiacritic?: boolean;
 }
 
 export interface RunStats {
@@ -75,6 +80,7 @@ export interface GameSnapshot {
   difficulty: DifficultyId;
   mode: GameMode;
   track: VocabTrack;
+  lang: TargetLang;
   words: ActiveWordState[];
   activeWordIndex: number;
   buffer: BufferItem[];
@@ -224,7 +230,7 @@ export class GameController {
     const blueprint = getLevelBlueprint(levelId, difficulty);
     this.runCounter += 1;
     const seed = levelId * 1009 + track.charCodeAt(0) * 97 + this.runCounter * 13;
-    this.setupBoard(prepareLevel(blueprint, track, difficulty, seed, 'campaign'));
+    this.setupBoard(prepareLevel(blueprint, track, difficulty, seed, 'campaign', this.save.lang));
   }
 
   public startDailyChallenge(track: VocabTrack, mode: GameMode, difficulty: DifficultyId, dateKey?: string): void {
@@ -241,7 +247,7 @@ export class GameController {
     const bp = getDailyChallengeBlueprint(key, difficulty);
     let seed = 0;
     for (let i = 0; i < key.length; i++) seed = (seed * 31 + key.charCodeAt(i)) >>> 0;
-    this.setupBoard(prepareLevel(bp, track, difficulty, seed + 17, 'daily'));
+    this.setupBoard(prepareLevel(bp, track, difficulty, seed + 17, 'daily', this.save.lang));
   }
 
   public startAdventDoor(day: number, mode: GameMode): void {
@@ -254,7 +260,7 @@ export class GameController {
     this.resetRunMetrics();
     const bp = getAdventDoorBlueprint(day);
     this.runCounter += 1;
-    this.setupBoard(prepareLevel(bp, 'XMAS', 'normal', day * 977 + this.runCounter * 19, 'advent'));
+    this.setupBoard(prepareLevel(bp, 'XMAS', 'normal', day * 977 + this.runCounter * 19, 'advent', this.save.lang));
   }
 
   public startExpertLevel(expertId: number, mode: GameMode): void {
@@ -267,7 +273,36 @@ export class GameController {
     this.resetRunMetrics();
     const bp = getExpertLevelBlueprint(expertId);
     this.runCounter += 1;
-    this.setupBoard(prepareLevel(bp, 'EXPERT', 'hard', expertId * 3137 + this.runCounter * 23, 'expert'));
+    this.setupBoard(prepareLevel(bp, 'EXPERT', 'hard', expertId * 3137 + this.runCounter * 23, 'expert', this.save.lang));
+  }
+
+  public startReviewSession(mode: GameMode, difficulty: DifficultyId): void {
+    this.runType = 'review';
+    this.activeDailyDateKey = null;
+    this.activeAdventDay = null;
+    this.activeExpertId = null;
+    this.save.mode = mode;
+    this.save.difficulty = difficulty;
+    persistSave(this.save);
+    this.resetRunMetrics();
+
+    const due = getDueReviewWords(this.save);
+    let preferred: VocabWord[] = [...due];
+    if (preferred.length < 3) {
+      const unlockedLow = Object.values(this.save.dictionary)
+        .sort((a, b) => a.mastery - b.mastery || a.lastSeenAt - b.lastSeenAt)
+        .map((e) => ({ id: e.wordId, en: e.en, ua: e.ua, track: e.track, lang: e.lang ?? this.save.lang, article: e.article }));
+      preferred = [...preferred, ...unlockedLow.filter((u) => !preferred.some((p) => p.id === u.id))];
+    }
+    if (preferred.length < 3) {
+      const allLang = getAllWordsForLang(this.save.lang).filter((w) => w.track === 'A1');
+      preferred = [...preferred, ...allLang.slice(0, 6)];
+    }
+
+    this.runCounter += 1;
+    const seed = Date.now() + this.runCounter * 31;
+    const bp = getReviewSessionBlueprint(Math.min(4, Math.max(3, due.length)), difficulty, seed);
+    this.setupBoard(prepareLevel(bp, this.save.track, difficulty, seed, 'review', this.save.lang, preferred));
   }
 
   public startBlitz(track: VocabTrack, mode: GameMode): void {
@@ -291,7 +326,7 @@ export class GameController {
     const bp = getBlitzWaveBlueprint(this.blitzWave);
     this.runCounter += 1;
     const seed = Date.now() + this.blitzWave * 211 + this.runCounter * 17;
-    this.setupBoard(prepareLevel(bp, this.save.track, 'normal', seed, 'blitz'));
+    this.setupBoard(prepareLevel(bp, this.save.track, 'normal', seed, 'blitz', this.save.lang));
     if (this.blitzWave > 0) {
       this.showToast(`Хвиля ${this.blitzWave + 1}! +5 сек`, 'good', 2.0);
     }
@@ -304,7 +339,14 @@ export class GameController {
       return {
         word: w,
         tokens: toks,
-        slots: toks.map((t) => ({ token: t, filled: false, isDigraph: isDigraphToken(t), permanentlyHinted: false, outOfOrder: false })),
+        slots: toks.map((t) => ({
+          token: t,
+          filled: false,
+          isDigraph: isDigraphToken(t),
+          isDiacritic: hasDiacritic(t),
+          permanentlyHinted: false,
+          outOfOrder: false,
+        })),
         completed: false,
         translationHintRevealed: false,
         hintContextRevealed: false,
@@ -383,6 +425,7 @@ export class GameController {
     else if (this.runType === 'daily') this.startDailyChallenge(this.save.track, this.save.mode, this.save.difficulty, this.activeDailyDateKey ?? undefined);
     else if (this.runType === 'advent' && this.activeAdventDay !== null) this.startAdventDoor(this.activeAdventDay, this.save.mode);
     else if (this.runType === 'expert' && this.activeExpertId !== null) this.startExpertLevel(this.activeExpertId, this.save.mode);
+    else if (this.runType === 'review') this.startReviewSession(this.save.mode, this.save.difficulty);
     else this.startLevel(this.prepared.blueprint.id, this.save.track, this.save.mode, this.save.difficulty);
   }
 
@@ -758,6 +801,7 @@ export class GameController {
       this.flyingKeys.push({
         token: screw.def.token,
         isDigraph: screw.def.isDigraph,
+        isDiacritic: screw.def.isDiacritic,
         startX: screw.def.x,
         startY: screw.def.y,
         targetX: BOARD_WIDTH * (0.28 + matchSlotIdx * 0.11),
@@ -780,6 +824,7 @@ export class GameController {
       this.flyingKeys.push({
         token: screw.def.token,
         isDigraph: screw.def.isDigraph,
+        isDiacritic: screw.def.isDiacritic,
         startX: screw.def.x,
         startY: screw.def.y,
         targetX: BOARD_WIDTH * 0.5,
@@ -787,7 +832,7 @@ export class GameController {
         progress: 0,
         toBuffer: true,
       });
-      this.buffer.push({ token: screw.def.token, isDigraph: screw.def.isDigraph });
+      this.buffer.push({ token: screw.def.token, isDigraph: screw.def.isDigraph, isDiacritic: screw.def.isDiacritic });
     }
 
     if (exploded && this.status === 'playing') {
@@ -1135,6 +1180,7 @@ export class GameController {
       difficulty: this.save.difficulty,
       mode: this.save.mode,
       track: this.save.track,
+      lang: this.save.lang,
       words: this.words,
       activeWordIndex: this.activeWordIndex,
       buffer: this.buffer,

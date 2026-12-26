@@ -29,9 +29,80 @@ export const ALL_TRACKS: VocabTrack[] = [
   'FOOD', 'NATURE', 'MEDICINE', 'ART', 'HISTORY', 'EMOTIONS', 'SPORT', 'EXPERT',
 ];
 
+export type TargetLang = 'en' | 'es' | 'it' | 'pl';
+
+export const ALL_LANGS: TargetLang[] = ['en', 'es', 'it', 'pl'];
+
+export const LANG_META: Record<
+  TargetLang,
+  {
+    code: TargetLang;
+    flag: string;
+    label: string;
+    shortCode: string;
+    pairUaToTarget: string;
+    pairTargetToUa: string;
+    promptCollect: string;
+    searchPlaceholder: string;
+    cityBadge: string;
+  }
+> = {
+  en: {
+    code: 'en',
+    flag: '🇬🇧',
+    label: 'Англійська',
+    shortCode: 'EN',
+    pairUaToTarget: 'UA→EN',
+    pairTargetToUa: 'EN→UA',
+    promptCollect: 'Збери англійське слово',
+    searchPlaceholder: 'Пошук англійського або українського слова...',
+    cityBadge: 'Лондон',
+  },
+  es: {
+    code: 'es',
+    flag: '🇪🇸',
+    label: 'Іспанська',
+    shortCode: 'ES',
+    pairUaToTarget: 'UA→ES',
+    pairTargetToUa: 'ES→UA',
+    promptCollect: 'Збери іспанське слово',
+    searchPlaceholder: 'Пошук іспанського або українського слова...',
+    cityBadge: 'Мадрид',
+  },
+  it: {
+    code: 'it',
+    flag: '🇮🇹',
+    label: 'Італійська',
+    shortCode: 'IT',
+    pairUaToTarget: 'UA→IT',
+    pairTargetToUa: 'IT→UA',
+    promptCollect: 'Збери італійське слово',
+    searchPlaceholder: 'Пошук італійського або українського слова...',
+    cityBadge: 'Рим',
+  },
+  pl: {
+    code: 'pl',
+    flag: '🇵🇱',
+    label: 'Польська',
+    shortCode: 'PL',
+    pairUaToTarget: 'UA→PL',
+    pairTargetToUa: 'PL→UA',
+    promptCollect: 'Збери польське слово',
+    searchPlaceholder: 'Пошук польського або українського слова...',
+    cityBadge: 'Краків',
+  },
+};
+
+export const MASTERY_MAX = 4;
+export const MASTERY_STAGE_LABELS = ['Нове', 'Знайоме', 'Засвоєне', 'Вивчене', 'Майстер'] as const;
+
+export const STREAK_FREEZE_MAX = 2;
+export const STREAK_FREEZE_COST = 80;
+export const DAILY_GOAL_REWARD_GEARS = 25;
+
 export type BoosterType = 'drill' | 'magnet' | 'hammer' | 'magnifier';
 
-export type RunType = 'campaign' | 'daily' | 'blitz' | 'expert' | 'advent';
+export type RunType = 'campaign' | 'daily' | 'blitz' | 'expert' | 'advent' | 'review';
 
 export type ChapterThemeId = 'workshop' | 'observatory' | 'foundry' | 'cathedral' | 'express' | 'citadel';
 
@@ -46,12 +117,15 @@ export interface VocabWord {
   en: string;
   ua: string;
   track: VocabTrack;
+  lang?: TargetLang;
+  article?: string;
 }
 
 export interface WordSlot {
   token: string;
   filled: boolean;
   isDigraph: boolean;
+  isDiacritic?: boolean;
   permanentlyHinted?: boolean;
   outOfOrder?: boolean;
   justFilledAt?: number;
@@ -125,6 +199,7 @@ export interface LevelBlueprint {
 export interface AssignedScrew extends ScrewBlueprint {
   token: string;
   isDigraph: boolean;
+  isDiacritic?: boolean;
   targetWordIndex: number;
   headLayer: number;
   index: number;
@@ -136,6 +211,7 @@ export interface PreparedLevel {
   track: VocabTrack;
   difficulty: DifficultyId;
   runType: RunType;
+  lang?: TargetLang;
   dailyDateKey?: string;
   adventDay?: number;
   words: VocabWord[];
@@ -148,9 +224,16 @@ export interface DictionaryEntry {
   en: string;
   ua: string;
   track: VocabTrack;
+  lang?: TargetLang;
+  article?: string;
   mastery: number;
   seenCount: number;
   correctQuizCount: number;
+  wrongCount?: number;
+  srsIntervalDays?: number;
+  srsEase?: number;
+  nextReviewAt?: number;
+  streakCorrect?: number;
   lastSeenAt: number;
 }
 
@@ -166,7 +249,23 @@ export interface BossRecord {
   bestTimeSec: number;
 }
 
+export interface LangProfileState {
+  track: VocabTrack;
+  levels: Record<number, LevelProgress>;
+  highestUnlockedLevel: number;
+  expertLevels: Record<number, LevelProgress>;
+  highestExpertLevel: number;
+  dictionary: Record<string, DictionaryEntry>;
+  wordleWins: number;
+  wordlePlayed: number;
+  wordleStreak: number;
+  wordleBestStreak: number;
+  lastWordleDailyDate: string | null;
+}
+
 export interface SaveState {
+  lang: TargetLang;
+  langProgress: Record<TargetLang, LangProfileState>;
   gears: number;
   hints: number;
   theme: ThemeId;
@@ -203,6 +302,16 @@ export interface SaveState {
   trainerCorrect: number;
   trainerBestStreak: number;
   dailyStreak: number;
+  bestDailyStreak: number;
+  streakFreezes: number;
+  lastActivityDate: string | null;
+  lastFreezeUsedDate: string | null;
+  dailyXp: number;
+  dailyXpDate: string | null;
+  dailyXpGoal: 30 | 50 | 100;
+  dailyGoalClaimedDate: string | null;
+  totalXp: number;
+  reviewsCompleted: number;
   lastDailyCompletedDate: string | null;
   completedDailyDates: string[];
   claimedAdventDoors: number[];

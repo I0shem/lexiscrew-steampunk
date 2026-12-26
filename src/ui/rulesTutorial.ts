@@ -104,15 +104,16 @@ export function renderRulesScreen(
 ): void {
   const basicsHtml = `
     <div class="brass-panel rules-block">
-      <p class="section-label"><span>Система балів і послідовності</span></p>
+      <p class="section-label"><span>Система балів і 3 зірки ★★★</span></p>
       <div class="rule-row"><span class="rule-tag good">+15…+40</span><span>Правильна <strong>наступна</strong> літера слова по порядку (кожна наступна в серії +5)</span></div>
       <div class="rule-row"><span class="rule-tag good">+50 оч.</span><span>Ідеальний порядок усього слова (+5 ⚙, в Експерті +10 ⚙)</span></div>
       <div class="rule-row"><span class="rule-tag bad">−15 оч.</span><span>Літера зі слова обрана <strong>не по порядку</strong> (в Експерті −25 оч.) і скидає серію</span></div>
       <div class="rule-row"><span class="rule-tag bad">−10 оч.</span><span>Зайва літера полетіла у буфер та скинула комбо «Чистий друк»</span></div>
+      <div class="rule-row"><span class="rule-tag good">★★★</span><span>3 зірки: 100% тест, без порятунку, штрафів порядку ≤ 30. Автоматична серія днів бережеться <strong>Заморозкою (до 2)</strong>.</span></div>
     </div>
     <div class="brass-panel rules-block">
-      <p class="section-label"><span>Комбо «Чистий друк»</span></p>
-      <p class="rules-text">За кожне слово, зібране без жодної літери в буфері, множник шестерень зростає: <strong>×1.0 → ×1.5 → ×2.0 → ×3.0</strong>. Після очищення дошки на тебе чекає короткий тест із контекстним реченням: <strong>100% вірних відповідей = +1 💡</strong>.</p>
+      <p class="section-label"><span>Комбо «Чистий друк» та діакритика</span></p>
+      <p class="rules-text">За кожне слово без жодної літери в буфері множник шестерень зростає: <strong>×1.0 → ×1.5 → ×2.0 → ×3.0</strong>. Літери з діакритикою (<strong>Ñ, Á..Ü, À..Ù, Ą..Ż</strong>) мають <strong>золотий обід</strong> на дошці — їх легко впізнати!</p>
     </div>
   `;
 
@@ -125,7 +126,7 @@ export function renderRulesScreen(
     </div>
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Бустери та підказки</span></p>
-      <div class="rule-row"><span class="rule-ico">💡</span><div><strong>Розумна підказка</strong><div class="rule-desc">Відкриває наступну літеру, показує переклад і двомовне контекстне речення (EN + UA), а також підсвічує клавішу.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">💡</span><div><strong>Розумна підказка</strong><div class="rule-desc">Відкриває наступну літеру, показує переклад і двомовне контекстне речення, а також підсвічує клавішу.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔩</span><div><strong>Дриль</strong><div class="rule-desc">Додає +1 запасний отвір у буфері (до 8).</div></div></div>
       <div class="rule-row"><span class="rule-ico">🧲</span><div><strong>Магніт</strong><div class="rule-desc">Витягує потрібну літеру навіть з-під пластин чи броні.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔨</span><div><strong>Молоток</strong><div class="rule-desc">Одразу розбиває будь-яку обрану пластину.</div></div></div>
@@ -136,12 +137,13 @@ export function renderRulesScreen(
   const modesHtml = `
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Режими гри та навчання</span></p>
-      <div class="rule-row"><span class="rule-ico">🗺️</span><div><strong>Мапа глав (1–50)</strong><div class="rule-desc">5 оформлених глав із різними фонами, водяними знаками та Босами кожні 5 рівнів.</div></div></div>
-      <div class="rule-row"><span class="rule-ico">👑</span><div><strong>Режим Експерт (після 50 рівнів)</strong><div class="rule-desc">Цитадель із 600+ рідкісними словами C2, штрафом −25 оч. і 4 ексклюзивними скінами (на E3, E5, E10 та E15).</div></div></div>
-      <div class="rule-row"><span class="rule-ico">🔤</span><div><strong>СловоДрук (Wordle)</strong><div class="rule-desc">Вгадуй англійське слово на 5, 6 або 7 літер за 6 спроб із підказкою літери, двомовним контекстом (EN + UA) та кнопкою «Поділитись».</div></div></div>
-      <div class="rule-row"><span class="rule-ico">🎓</span><div><strong>Тренажер слів</strong><div class="rule-desc">Вправляйся вставляти слова у речення (Cloze) та проходь експрес-тест на 10 слів.</div></div></div>
-      <div class="rule-row"><span class="rule-ico">⏱️</span><div><strong>Бліц-друкарня (90 с)</strong><div class="rule-desc">Безперервні хвилі на швидкість: +4 с за слово і +5 с за кожну хвилю.</div></div></div>
-      <div class="rule-row"><span class="rule-ico">🎁</span><div><strong>Щоденний & Адвент (без втрати!)</strong><div class="rule-desc">Пропустив день або віконце? Відкривай будь-який пропущений виклик за 14 днів або зіграй святковий міні-рівень Адвенту!</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🌍</span><div><strong>4 мови в одному застосунку</strong><div class="rule-desc">Вивчай 🇬🇧 англійську, 🇪🇸 іспанську, 🇮🇹 італійську та 🇵🇱 польську з окремим прогресом, словником і артиклями/родами.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🔁</span><div><strong>Автоматичне повторення (SRS)</strong><div class="rule-desc">Гра сама відстежує твої помилки та повертає слова в потрібний час через 4 стадії засвоєння (Знайоме → Майстер).</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🗺️</span><div><strong>Мапа глав (1–50) і зірки</strong><div class="rule-desc">5 глав із різними темами та Босами кожні 5 рівнів. Максимум — 150 ★ зірок на кожну мову!</div></div></div>
+      <div class="rule-row"><span class="rule-ico">👑</span><div><strong>Режим Експерт (після 50 рівнів)</strong><div class="rule-desc">Цитадель із рідкісними словами C2, штрафом −25 оч. і 4 ексклюзивними скінами.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🔤</span><div><strong>СловоДрук (Wordle)</strong><div class="rule-desc">Вгадуй слово на 5, 6 або 7 літер із власною клавіатурою діакритики для кожної мови.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🎓</span><div><strong>Тренажер і «Помилки & SRS»</strong><div class="rule-desc">Вправляйся вставляти слова у речення (Cloze), тест на 10 слів та цільове повторення помилок.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🧊</span><div><strong>Щоденна ціль XP & Заморозка</strong><div class="rule-desc">Обирай 30/50/100 XP щодня (+25 ⚙ за ціль). Заморозка (до 2 шт.) автоматично рятує серію при пропущеному дні.</div></div></div>
     </div>
   `;
 

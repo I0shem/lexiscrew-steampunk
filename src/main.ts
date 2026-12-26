@@ -1,12 +1,18 @@
 import './style.css';
 import {
+  ALL_LANGS,
   ALL_TRACKS,
   BOOSTER_COST,
   BOOSTER_META,
   DIFFICULTY_META,
   EXPERT_UNLOCK_LEVELS,
   HINT_COST,
+  LANG_META,
+  MASTERY_MAX,
+  MASTERY_STAGE_LABELS,
   SNOW_MODE_META,
+  STREAK_FREEZE_COST,
+  STREAK_FREEZE_MAX,
   THEME_META,
   TRACK_META,
   type BoosterType,
@@ -16,6 +22,7 @@ import {
   type PreparedLevel,
   type SaveState,
   type SnowMode,
+  type TargetLang,
   type ThemeId,
   type VocabTrack,
   type VocabWord,
@@ -40,19 +47,42 @@ import {
 } from './data/progression';
 import { getWordContextPair } from './data/contextSentences';
 import {
+  buyStreakFreeze,
+  checkAndApplyStreakFreeze,
+  computeLevelStars,
+  getTodayXp,
+  getTotalCampaignStars,
+  recordLearningActivity,
+} from './data/retention';
+import {
+  formatNextReviewShort,
+  getDueReviewWords,
+  isEntryDueForReview,
+  recordWordReview,
+} from './data/srs';
+import {
   addBoosterCharge,
   createDefaultSave,
   exportSaveCode,
+  exportSaveJson,
   importSaveCode,
+  importSaveJson,
   loadSave,
   markDailyDateCompleted,
   markExpertLevelCleared,
   markLevelCleared,
   persistSave,
   recordBossWin,
-  upsertDictionaryWord,
+  switchActiveLanguage,
 } from './data/storage';
-import { ALL_WORDS, STARTER_PRACTICE_WORDS, createRng, getQuizOptions, shuffleInPlace } from './data/vocabulary';
+import {
+  createRng,
+  formatWordWithArticle,
+  getAllWordsForLang,
+  getQuizOptions,
+  getStarterPracticeWords,
+  shuffleInPlace,
+} from './data/vocabulary';
 import { sfx } from './audio/sfx';
 import { music } from './audio/music';
 import { haptics } from './audio/haptics';
@@ -60,6 +90,7 @@ import { GameController, type GameSnapshot, type RunStats } from './game/GameCon
 import { ICONS } from './ui/icons';
 import { SnowOverlay } from './ui/snowEffect';
 import { renderChapterMapScreen } from './ui/chapterMapView';
+import { renderLanguageModal } from './ui/languageModal';
 import { applyWordleInput, createWordleState, renderWordleScreen, type WordleState } from './ui/wordleView';
 import { createTrainerState, renderTrainerScreen, type TrainerState } from './ui/trainerView';
 import { MECHANIC_TIPS, renderRulesScreen, renderTutorialModal } from './ui/rulesTutorial';
@@ -92,13 +123,16 @@ interface VictoryState {
   levelId: number;
   expertId?: number;
   levelTitle: string;
-  runType: 'campaign' | 'daily' | 'advent' | 'expert';
+  runType: 'campaign' | 'daily' | 'advent' | 'expert' | 'review';
   isBoss: boolean;
   levelGears: number;
   quizBonus: number;
   quizCorrect: number;
   quizTotal: number;
   earnedHint: boolean;
+  starsEarned: 1 | 2 | 3;
+  xpGained: number;
+  goalJustCompleted: boolean;
   levelScore: number;
   orderBonusTotal: number;
   orderPenaltyTotal: number;
@@ -138,12 +172,26 @@ const TRACK_KEYS: VocabTrack[] = ALL_TRACKS;
 const BOOSTER_KEYS: BoosterType[] = ['drill', 'magnet', 'hammer', 'magnifier'];
 
 const save: SaveState = loadSave();
+const startupFreeze = checkAndApplyStreakFreeze(save);
+let freezeNotice =
+  startupFreeze.frozeCount > 0
+    ? `🧊 Заморозка врятувала твою серію (використано: ${startupFreeze.frozeCount}). Залишилось: ${save.streakFreezes}/${STREAK_FREEZE_MAX}`
+    : startupFreeze.streakLost
+      ? 'Серія днів скинулась — почни нову сьогодні!'
+      : '';
+
 sfx.enabled = save.soundEnabled;
 haptics.enabled = save.hapticsEnabled;
 music.setTheme(save.theme);
 music.setVolume(save.musicVolume);
 music.setEnabled(save.musicEnabled);
 document.documentElement.dataset.theme = save.theme;
+
+if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {
+    // Optional offline PWA caching
+  });
+}
 
 let currentScreen: ScreenName = 'menu';
 let activeChapterIdx = Math.max(0, Math.min(4, Math.floor((save.highestUnlockedLevel - 1) / 10)));
@@ -153,6 +201,7 @@ let victoryData: VictoryState | null = null;
 let blitzOverStats: (RunStats & { isNewRecord: boolean; gearsEarned: number }) | null = null;
 let pauseOpen = false;
 let settingsOpen = false;
+let languageOpen = false;
 let settingsReturnToPause = false;
 let tutorialOpen = false;
 let tutorialStep = 0;
@@ -258,7 +307,7 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('keydown', (ev) => {
   if (currentScreen !== 'wordle' || !wordleState || isModalActive()) return;
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  if (ev.key === 'Enter' || ev.key === 'Backspace' || /^[a-zA-Z]$/.test(ev.key)) {
+  if (ev.key === 'Enter' || ev.key === 'Backspace' || /^\p{L}$/u.test(ev.key)) {
     applyWordleInput(wordleState, save, ev.key, renderWordle);
   }
 });
@@ -310,14 +359,8 @@ function formatClock(totalSeconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function getYesterdayKey(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return getLocalDateKey(d);
-}
-
 function isModalActive(): boolean {
-  return Boolean(quizState || victoryData || blitzOverStats || pauseOpen || settingsOpen || tutorialOpen);
+  return Boolean(quizState || victoryData || blitzOverStats || pauseOpen || settingsOpen || languageOpen || tutorialOpen);
 }
 
 function grantAdventDoorRewards(day: number): string {
@@ -420,6 +463,7 @@ function showScreen(screen: ScreenName): void {
   currentScreen = screen;
   pauseOpen = false;
   settingsOpen = false;
+  languageOpen = false;
   tutorialOpen = false;
   if (screen !== 'game') {
     quizState = null;
@@ -571,10 +615,58 @@ function launchBlitz(): void {
   gameController.startBlitz(save.track, save.mode);
 }
 
+function launchReview(): void {
+  sfx.unlock();
+  music.unlockAndStart();
+  quizState = null;
+  victoryData = null;
+  blitzOverStats = null;
+  pauseOpen = false;
+  settingsOpen = false;
+  languageOpen = false;
+  activeMechanicTipKey = null;
+  dismissedHintWordId = null;
+  elModalRoot.innerHTML = '';
+  showScreen('game');
+  gameController.startReviewSession(save.mode, save.difficulty);
+}
+
+function handleLanguageSwitch(newLang: TargetLang): void {
+  if (save.lang !== newLang) {
+    switchActiveLanguage(save, newLang);
+    activeChapterIdx = Math.max(0, Math.min(4, Math.floor((save.highestUnlockedLevel - 1) / 10)));
+    wordleState = null;
+    trainerState = null;
+    miniGame = null;
+    dictFilter = 'ALL';
+    syncSnow();
+  }
+  languageOpen = false;
+  elModalRoot.innerHTML = '';
+  refreshCurrentView();
+}
+
+function openLanguageModal(): void {
+  languageOpen = true;
+  settingsOpen = false;
+  pauseOpen = false;
+  renderLanguageModal(elModalRoot, save, {
+    onClose: () => {
+      languageOpen = false;
+      elModalRoot.innerHTML = '';
+    },
+    onSelectLang: handleLanguageSwitch,
+    onRerenderModal: () => {
+      if (languageOpen) openLanguageModal();
+    },
+    onAfterGoalChange: refreshCurrentView,
+  });
+}
+
 function openWordle(): void {
   sfx.unlock();
   music.unlockAndStart();
-  if (!wordleState) {
+  if (!wordleState || wordleState.lang !== save.lang) {
     const dailyDone = save.lastWordleDailyDate === getLocalDateKey();
     wordleState = createWordleState(save, 5, 'ALL', !dailyDone);
   }
@@ -592,6 +684,8 @@ function openTrainer(): void {
 
 /* ---------- Full Menu Hub ---------- */
 function renderMenu(): void {
+  const langMeta = LANG_META[save.lang];
+  const langWordsCount = getAllWordsForLang(save.lang).length;
   const dictCount = Object.keys(save.dictionary).length;
   const badges = getClaimableBadgesCount(save);
   const rank = getPlayerRank(save);
@@ -601,12 +695,18 @@ function renderMenu(): void {
   const currentChap = getChapterForLevel(nextLvl);
   const expertOpen = isExpertUnlocked(save);
   const bossDefeated = Object.keys(save.bossRecords).length;
+  const starsTotal = getTotalCampaignStars(save);
+  const dueWords = getDueReviewWords(save);
+  const todayXp = getTodayXp(save);
+  const xpPct = Math.min(100, Math.round((todayXp / save.dailyXpGoal) * 100));
 
   elMenu.innerHTML = `
     <div class="hub-topbar">
       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+        <button id="btn-menu-lang" class="lang-pill" title="Паспорт мов (${langMeta.label})">${langMeta.flag} ${langMeta.shortCode}</button>
         <span class="rank-pill">🎖️ ${rank}</span>
-        <span class="streak-pill" title="Серія щоденних викликів">🔥 ${save.dailyStreak}</span>
+        <span class="streak-pill" title="Серія днів">🔥 ${save.dailyStreak}</span>
+        <span class="freeze-pill" title="Заморозка серії">🧊 ${save.streakFreezes}/${STREAK_FREEZE_MAX}</span>
         <span class="gear-badge" id="menu-gears-badge">${ICONS.gear}<span>${save.gears}</span></span>
       </div>
       <div class="topbar-icons">
@@ -617,13 +717,20 @@ function renderMenu(): void {
       </div>
     </div>
 
+    ${freezeNotice ? `<div class="freeze-notice-banner"><span>${escapeHtml(freezeNotice)}</span><button id="btn-dismiss-freeze" class="mech-tip-close">✕</button></div>` : ''}
+
     <div class="hero-card">
       ${garlandHtml()}
       <h1 class="menu-title">LEXISCREW</h1>
-      <p class="menu-subtitle">Друкарська Майстерня Слів · ${ALL_WORDS.length} слів</p>
+      <p class="menu-subtitle">${langMeta.flag} ${langMeta.label} (${langMeta.cityBadge}) · ${langWordsCount} слів · ★ ${starsTotal.earned}/${starsTotal.max}</p>
+      <div class="xp-goal-strip" id="hero-xp-strip" title="Натисни, щоб змінити щоденну ціль XP">
+        <span class="xp-goal-label">⚡ ${todayXp}/${save.dailyXpGoal} XP</span>
+        <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
+        <span class="xp-goal-pct">${xpPct >= 100 ? '✓ +25⚙' : `${xpPct}%`}</span>
+      </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
         <button id="btn-hero-setup" class="hero-setup-pill" title="Змінити тему, складність або словник">
-          ${THEME_META[save.theme].emoji} ${THEME_META[save.theme].label} · ${DIFFICULTY_META[save.difficulty].label} · ${save.mode === 'UA_TO_EN' ? 'UA→EN' : 'EN→UA'} · ${TRACK_META[save.track].label} ✎
+          ${THEME_META[save.theme].emoji} ${THEME_META[save.theme].label} · ${DIFFICULTY_META[save.difficulty].label} · ${save.mode === 'UA_TO_EN' ? langMeta.pairUaToTarget : langMeta.pairTargetToUa} · ${TRACK_META[save.track].label} ✎
         </button>
         <button id="btn-hero-expert" class="hero-setup-pill ${expertOpen ? 'expert-ready' : ''}">
           ${expertOpen ? `👑 Експерт E${save.highestExpertLevel}` : `🔒 Експерт ${clearedCampaign}/${EXPERT_UNLOCK_LEVELS}`}
@@ -637,26 +744,31 @@ function renderMenu(): void {
           🔤 СловоДрук
         </button>
       </div>
+      ${
+        dueWords.length > 0
+          ? `<button id="btn-hero-review" class="review-queue-btn">🔁 Повторення: ${dueWords.length} сл. чекають</button>`
+          : ''
+      }
     </div>
 
     <div class="hub-grid">
       <button id="nav-map" class="hub-card">
         <span class="hub-card-icon">🗺️</span>
         <strong>Мапа глав</strong>
-        <span>${currentChap.emoji} ${currentChap.shortTitle} · ${clearedCampaign}/50</span>
+        <span>${currentChap.emoji} ${currentChap.shortTitle} · ${clearedCampaign}/50 · ★${starsTotal.earned}</span>
       </button>
 
       <button id="nav-wordle" class="hub-card">
         ${badges.wordle > 0 ? `<span class="notif-badge">1</span>` : ''}
         <span class="hub-card-icon">🔤</span>
         <strong>СловоДрук (Wordle)</strong>
-        <span>${save.wordleWins > 0 ? `Перемог: ${save.wordleWins} · 🔥 ${save.wordleStreak}` : '5/6/7 літер · Слово дня'}</span>
+        <span>${save.wordleWins > 0 ? `Перемог: ${save.wordleWins} · 🔥 ${save.wordleStreak}` : `5/6/7 літер · ${langMeta.shortCode}`}</span>
       </button>
 
       <button id="nav-trainer" class="hub-card">
         <span class="hub-card-icon">🎓</span>
-        <strong>Тренажер слів</strong>
-        <span>Встав у речення та тест (10)</span>
+        <strong>Тренажер & SRS</strong>
+        <span>Речення, тест, помилки${dueWords.length > 0 ? ` (${dueWords.length})` : ''}</span>
       </button>
 
       <button id="nav-blitz" class="hub-card">
@@ -669,13 +781,13 @@ function renderMenu(): void {
         ${badges.daily > 0 ? `<span class="notif-badge">${badges.daily}</span>` : ''}
         <span class="hub-card-icon">🎁</span>
         <strong>Щоденний & Адвент</strong>
-        <span>Архів 14 днів + 12 віконець</span>
+        <span>Заморозки, архів + 12 віконець</span>
       </button>
 
       <button id="nav-dict" class="hub-card">
         <span class="hub-card-icon">📖</span>
-        <strong>Мій Словник</strong>
-        <span>${dictCount}/${ALL_WORDS.length} · ${ALL_TRACKS.length} тем</span>
+        <strong>Мій Словник ${langMeta.flag}</strong>
+        <span>${dictCount}/${langWordsCount} · ${ALL_TRACKS.length} тем</span>
       </button>
 
       <button id="nav-trophies" class="hub-card">
@@ -688,7 +800,7 @@ function renderMenu(): void {
       <button id="nav-shop" class="hub-card">
         <span class="hub-card-icon">🎨</span>
         <strong>Магазин Скінів</strong>
-        <span>Скіни, Експерт-нагороди, бустери</span>
+        <span>Скіни, заморозки, бустери</span>
       </button>
     </div>
 
@@ -698,6 +810,12 @@ function renderMenu(): void {
     </div>
   `;
 
+  document.getElementById('btn-menu-lang')!.onclick = openLanguageModal;
+  document.getElementById('hero-xp-strip')!.onclick = openLanguageModal;
+  document.getElementById('btn-dismiss-freeze')?.addEventListener('click', () => {
+    freezeNotice = '';
+    renderMenu();
+  });
   document.getElementById('btn-menu-snow')!.onclick = cycleSnowMode;
   document.getElementById('btn-menu-music')!.onclick = toggleMusic;
   document.getElementById('btn-menu-sound')!.onclick = toggleSound;
@@ -712,6 +830,7 @@ function renderMenu(): void {
   };
   document.getElementById('btn-hero-play')!.onclick = () => launchLevel(nextLvl);
   document.getElementById('btn-hero-wordle')!.onclick = openWordle;
+  document.getElementById('btn-hero-review')?.addEventListener('click', launchReview);
 
   document.getElementById('nav-map')!.onclick = () => showScreen('map');
   document.getElementById('nav-wordle')!.onclick = openWordle;
@@ -728,7 +847,7 @@ function renderMenu(): void {
 
 /* ---------- Illustrated Chapter Map ---------- */
 function renderMap(): void {
-  renderChapterMapScreen(elMap, save, activeChapterIdx, ALL_WORDS.length, {
+  renderChapterMapScreen(elMap, save, activeChapterIdx, getAllWordsForLang(save.lang).length, {
     onBack: () => showScreen('menu'),
     onSelectChapter: (idx) => {
       activeChapterIdx = idx;
@@ -746,6 +865,7 @@ function renderMap(): void {
     },
     onLaunchLevel: launchLevel,
     onLaunchExpert: launchExpert,
+    onLaunchReview: launchReview,
   });
 }
 
@@ -808,6 +928,16 @@ function renderDaily(): void {
       </button>
     </div>
 
+    <div class="brass-panel" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div style="min-width:0;">
+        <strong style="font-size:13.5px;color:var(--brass-bright);">🧊 Заморозка серії (${save.streakFreezes}/${STREAK_FREEZE_MAX})</strong>
+        <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Автоматично рятує серію, якщо пропустиш 1–2 дні</div>
+      </div>
+      <button id="btn-daily-buy-freeze" class="${save.streakFreezes >= STREAK_FREEZE_MAX ? 'secondary-btn' : 'brass-btn'}" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;" ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'disabled' : ''}>
+        ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'Максимум' : `${STREAK_FREEZE_COST} ⚙`}
+      </button>
+    </div>
+
     <div class="brass-panel" style="display:flex;flex-direction:column;gap:7px;">
       <p class="section-label"><span>Пропущені щоденні (14 днів)</span><span>${save.completedDailyDates.length} пройдено</span></p>
       <p style="margin:0;font-size:11px;color:var(--text-muted);">Пропустив день? Натисни будь-яку дату, щоб пройти виклик і отримати повну нагороду!</p>
@@ -846,6 +976,14 @@ function renderDaily(): void {
 
   document.getElementById('btn-daily-back')!.onclick = () => showScreen('menu');
   document.getElementById('btn-play-daily')!.onclick = () => launchDaily(todayKey);
+  document.getElementById('btn-daily-buy-freeze')?.addEventListener('click', () => {
+    const res = buyStreakFreeze(save);
+    sfx.playQuizFeedback(res.ok);
+    if (res.ok) haptics.medium();
+    else haptics.blocked();
+    adventFeedback = res.message;
+    renderDaily();
+  });
 
   elDaily.querySelectorAll<HTMLButtonElement>('[data-dk]').forEach((btn) => {
     btn.onclick = () => launchDaily(btn.dataset.dk!);
@@ -1032,6 +1170,13 @@ function renderShop(): void {
         </div>
         <button id="btn-buy-hint" class="brass-btn" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;">${HINT_COST} ⚙</button>
       </div>
+      <div class="ach-row">
+        <div>
+          <strong>🧊 Заморозка серії (${save.streakFreezes}/${STREAK_FREEZE_MAX})</strong>
+          <span>Автоматично рятує серію при пропуску 1–2 днів</span>
+        </div>
+        <button id="btn-buy-freeze" class="${save.streakFreezes >= STREAK_FREEZE_MAX ? 'secondary-btn' : 'brass-btn'}" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;" ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'disabled' : ''}>${save.streakFreezes >= STREAK_FREEZE_MAX ? 'Макс.' : `${STREAK_FREEZE_COST} ⚙`}</button>
+      </div>
       <div class="skin-grid">
         ${BOOSTER_KEYS.map((bk) => `
           <div class="skin-card">
@@ -1115,6 +1260,15 @@ function renderShop(): void {
     renderShop();
   };
 
+  document.getElementById('btn-buy-freeze')?.addEventListener('click', () => {
+    const res = buyStreakFreeze(save);
+    sfx.playQuizFeedback(res.ok);
+    if (res.ok) haptics.medium();
+    else haptics.blocked();
+    shopFeedback = res.message;
+    renderShop();
+  });
+
   elShop.querySelectorAll<HTMLButtonElement>('[data-buy-booster]').forEach((btn) => {
     btn.onclick = () => {
       const bk = btn.dataset.buyBooster as BoosterType;
@@ -1139,6 +1293,7 @@ function renderShop(): void {
 function renderGameHUD(snap: GameSnapshot): void {
   checkFirstMechanicTip(snap);
 
+  const langMeta = LANG_META[snap.lang];
   const isBlitz = snap.runType === 'blitz';
   const headingTitle = isBlitz
     ? `⚡ Бліц · Хв.${snap.blitzWave + 1}`
@@ -1148,7 +1303,9 @@ function renderGameHUD(snap: GameSnapshot): void {
         ? `🎄 ${snap.title}`
         : snap.runType === 'expert'
           ? `👑 ${snap.title}`
-          : `${snap.isBoss ? '👑 ' : ''}Р.${snap.levelId} · ${snap.title}`;
+          : snap.runType === 'review'
+            ? `🔁 ${snap.title}`
+            : `${snap.isBoss ? '👑 ' : ''}Р.${snap.levelId} · ${snap.title}`;
 
   elGameTopbar.innerHTML = `
     <button id="btn-game-pause" class="icon-btn" title="Пауза">⏸</button>
@@ -1158,7 +1315,7 @@ function renderGameHUD(snap: GameSnapshot): void {
         ${
           isBlitz
             ? `<span class="blitz-timer">${formatClock(snap.blitzTimeLeft)}</span><span>${snap.blitzWords} сл. · ${snap.blitzScore} оч.</span>`
-            : `<span>${TRACK_META[snap.track].label}</span><button id="btn-game-mode-toggle" class="mode-switch-mini">${snap.mode === 'UA_TO_EN' ? 'UA→EN' : 'EN→UA'}</button><span>${snap.remainingScrews} кл.</span>`
+            : `<span>${TRACK_META[snap.track].label}</span><button id="btn-game-mode-toggle" class="mode-switch-mini">${snap.mode === 'UA_TO_EN' ? langMeta.pairUaToTarget : langMeta.pairTargetToUa}</button><span>${snap.remainingScrews} кл.</span>`
         }
       </div>
     </div>
@@ -1190,7 +1347,7 @@ function renderGameHUD(snap: GameSnapshot): void {
       ? `<div class="paper-prompt">${activeWord.word.ua}</div>`
       : activeWord.translationHintRevealed
         ? `<div class="paper-prompt en-mode-prompt">Підказка: «${activeWord.word.ua}»</div>`
-        : `<div class="paper-prompt en-mode-prompt">Збери англійське слово</div>`
+        : `<div class="paper-prompt en-mode-prompt">${langMeta.promptCollect}</div>`
     : `<div class="paper-prompt">Усі слова зібрано!</div>`;
 
   const slotsHtml = activeWord
@@ -1199,6 +1356,7 @@ function renderGameHUD(snap: GameSnapshot): void {
           const cls = ['letter-slot'];
           let text = '_';
           if (sl.isDigraph) cls.push('digraph');
+          if (sl.isDiacritic) cls.push('diacritic');
           if (sl.filled) {
             cls.push('filled');
             if (sl.outOfOrder) cls.push('out-of-order');
@@ -1257,13 +1415,13 @@ function renderGameHUD(snap: GameSnapshot): void {
   const sockets: string[] = [];
   for (let i = 0; i < snap.maxBufferSlots; i++) {
     const it = snap.buffer[i];
-    sockets.push(it ? `<span class="buffer-socket filled ${it.isDigraph ? 'digraph' : ''}">${it.token}</span>` : '<span class="buffer-socket"></span>');
+    sockets.push(it ? `<span class="buffer-socket filled ${it.isDigraph ? 'digraph' : ''} ${it.isDiacritic ? 'diacritic' : ''}">${it.token}</span>` : '<span class="buffer-socket"></span>');
   }
   elBufferRack.innerHTML = `<span class="buffer-label">Буфер ${snap.buffer.length}/${snap.maxBufferSlots}</span>${sockets.join('')}`;
 
   const curWordId = snap.words[snap.activeWordIndex]?.word.id ?? null;
   if (snap.activeHintClue && dismissedHintWordId !== curWordId) {
-    elHintClueBanner.innerHTML = `<div><strong>💡 ${escapeHtml(snap.activeHintClue.wordUa)}</strong><div class="hint-clue-en">🇬🇧 ${escapeHtml(snap.activeHintClue.en)}</div><div class="hint-clue-ua">🇺🇦 ${escapeHtml(snap.activeHintClue.ua)}</div></div><button id="btn-dismiss-hint-clue" class="mech-tip-close" title="Сховати">✕</button>`;
+    elHintClueBanner.innerHTML = `<div><strong>💡 ${escapeHtml(snap.activeHintClue.wordUa)}</strong><div class="hint-clue-en">${langMeta.flag} ${escapeHtml(snap.activeHintClue.en)}</div><div class="hint-clue-ua">🇺🇦 ${escapeHtml(snap.activeHintClue.ua)}</div></div><button id="btn-dismiss-hint-clue" class="mech-tip-close" title="Сховати">✕</button>`;
     elHintClueBanner.classList.remove('hidden');
     elMechTip.classList.add('hidden');
     document.getElementById('btn-dismiss-hint-clue')!.onclick = () => {
@@ -1319,6 +1477,7 @@ function openPauseModal(): void {
 
 function renderPauseModal(): void {
   if (!pauseOpen) return;
+  const langMeta = LANG_META[save.lang];
   elModalRoot.innerHTML = `
     <div id="modal-pause" class="modal-backdrop"><div class="modal-card">
       <h2 class="modal-title">Пауза</h2>
@@ -1330,7 +1489,7 @@ function renderPauseModal(): void {
       <div class="setting-row"><span>Фонова музика</span><button id="p-music" class="secondary-btn" style="padding:5px 12px;font-size:12px;">${save.musicEnabled ? 'Увімк.' : 'Вимк.'}</button></div>
       <div class="setting-row"><span>Звукові ефекти</span><button id="p-sound" class="secondary-btn" style="padding:5px 12px;font-size:12px;">${save.soundEnabled ? 'Увімк.' : 'Вимк.'}</button></div>
       <div class="setting-row"><span>Вібрація (Haptics)</span><button id="p-haptics" class="secondary-btn" style="padding:5px 12px;font-size:12px;">${save.hapticsEnabled ? 'Увімк.' : 'Вимк.'}</button></div>
-      <div class="setting-row"><span>Режим слів</span><button id="p-mode" class="secondary-btn" style="padding:5px 12px;font-size:12px;">${save.mode === 'UA_TO_EN' ? 'UA → EN' : 'EN → UA'}</button></div>
+      <div class="setting-row"><span>Режим слів</span><button id="p-mode" class="secondary-btn" style="padding:5px 12px;font-size:12px;">${save.mode === 'UA_TO_EN' ? langMeta.pairUaToTarget : langMeta.pairTargetToUa}</button></div>
       <div class="modal-actions">
         <button id="p-resume" class="brass-btn">▶ Продовжити</button>
         <div class="modal-actions-row">
@@ -1376,19 +1535,47 @@ function openSettingsModal(fromPause: boolean): void {
   settingsOpen = true;
   settingsReturnToPause = fromPause;
   pauseOpen = false;
+  languageOpen = false;
   resetArmed = false;
   backupNotice = '';
   renderSettingsModal();
 }
 
+function applyLoadedBackup(loaded: SaveState): void {
+  Object.assign(save, loaded);
+  sfx.enabled = save.soundEnabled;
+  haptics.enabled = save.hapticsEnabled;
+  music.setTheme(save.theme);
+  music.setVolume(save.musicVolume);
+  music.setEnabled(save.musicEnabled);
+  document.documentElement.dataset.theme = save.theme;
+  syncSnow();
+  gameController.refreshSkins();
+  activeChapterIdx = Math.max(0, Math.min(4, Math.floor((save.highestUnlockedLevel - 1) / 10)));
+  wordleState = null;
+  trainerState = null;
+  sfx.playWordVictoryChord();
+  backupNotice = 'Прогрес успішно відновлено!';
+  refreshCurrentView();
+}
+
 function renderSettingsModal(): void {
   if (!settingsOpen) return;
+  const langMeta = LANG_META[save.lang];
+  const langWordsCount = getAllWordsForLang(save.lang).length;
   const volPct = Math.round(save.musicVolume * 100);
   elModalRoot.innerHTML = `
     <div id="modal-settings" class="modal-backdrop"><div class="modal-card" style="max-height:92dvh;overflow-y:auto;">
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <h2 class="modal-title" style="text-align:left;font-size:19px;">⚙️ Налаштування</h2>
         <button id="s-close" class="icon-btn" title="Закрити">✕</button>
+      </div>
+
+      <div>
+        <p class="section-label"><span>Мова вивчення</span><span>${langMeta.flag} ${langMeta.label}</span></p>
+        <div class="lang-mini-row">
+          ${ALL_LANGS.map((code) => `<button class="theme-chip ${save.lang === code ? 'active' : ''}" data-s-lang="${code}">${LANG_META[code].flag} ${LANG_META[code].shortCode}</button>`).join('')}
+        </div>
       </div>
 
       <div>
@@ -1422,8 +1609,8 @@ function renderSettingsModal(): void {
       <div>
         <p class="section-label"><span>Режим слів</span></p>
         <div class="mode-toggle-group">
-          <button id="s-mode-ua" class="mode-btn ${save.mode === 'UA_TO_EN' ? 'active' : ''}"><strong>UA → EN</strong><span>Спочатку переклад</span></button>
-          <button id="s-mode-en" class="mode-btn ${save.mode === 'EN_TO_UA' ? 'active' : ''}"><strong>EN → UA</strong><span>Одразу англійською</span></button>
+          <button id="s-mode-ua" class="mode-btn ${save.mode === 'UA_TO_EN' ? 'active' : ''}"><strong>${langMeta.pairUaToTarget}</strong><span>Спочатку переклад</span></button>
+          <button id="s-mode-en" class="mode-btn ${save.mode === 'EN_TO_UA' ? 'active' : ''}"><strong>${langMeta.pairTargetToUa}</strong><span>Одразу ${langMeta.shortCode}</span></button>
         </div>
       </div>
 
@@ -1435,7 +1622,7 @@ function renderSettingsModal(): void {
       </div>
 
       <div>
-        <p class="section-label"><span>Тематичний словник (${ALL_WORDS.length})</span></p>
+        <p class="section-label"><span>Тематичний словник (${langWordsCount})</span></p>
         <div class="track-grid">
           ${TRACK_KEYS.map((tk) => `<button class="track-chip ${save.track === tk ? 'active' : ''}" data-s-track="${tk}"><strong>${TRACK_META[tk].label}</strong><span>${TRACK_META[tk].sub}</span></button>`).join('')}
         </div>
@@ -1445,6 +1632,11 @@ function renderSettingsModal(): void {
 
       <div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border-brass);padding-top:8px;">
         <p class="section-label" style="margin:0;"><span>Резервна копія прогресу</span></p>
+        <div class="modal-actions-row">
+          <button id="s-download-json" class="secondary-btn" style="font-size:11.5px;padding:7px;">⬇ Файл .json</button>
+          <button id="s-upload-json" class="secondary-btn" style="font-size:11.5px;padding:7px;">⬆ Завантажити</button>
+        </div>
+        <input id="s-upload-input" type="file" accept="application/json,.json" class="hidden" />
         <div class="modal-actions-row">
           <button id="s-export" class="secondary-btn" style="font-size:11.5px;padding:7px;">Експорт коду</button>
           <button id="s-import" class="secondary-btn" style="font-size:11.5px;padding:7px;">Імпорт коду</button>
@@ -1468,6 +1660,22 @@ function renderSettingsModal(): void {
       elModalRoot.innerHTML = '';
     }
   };
+  elModalRoot.querySelectorAll<HTMLButtonElement>('[data-s-lang]').forEach((b) => {
+    b.onclick = () => {
+      const code = b.dataset.sLang as TargetLang;
+      if (save.lang !== code) {
+        switchActiveLanguage(save, code);
+        activeChapterIdx = Math.max(0, Math.min(4, Math.floor((save.highestUnlockedLevel - 1) / 10)));
+        wordleState = null;
+        trainerState = null;
+        miniGame = null;
+        dictFilter = 'ALL';
+        syncSnow();
+        refreshCurrentView();
+      }
+      renderSettingsModal();
+    };
+  });
   elModalRoot.querySelectorAll<HTMLButtonElement>('[data-s-theme]').forEach((b) => {
     b.onclick = () => applyTheme(b.dataset.sTheme as ThemeId);
   });
@@ -1514,6 +1722,44 @@ function renderSettingsModal(): void {
     };
   });
 
+  document.getElementById('s-download-json')!.onclick = () => {
+    try {
+      const json = exportSaveJson(save);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lexiscrew-backup-${getLocalDateKey()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      backupNotice = 'Файл резервної копії .json завантажено!';
+    } catch {
+      backupNotice = 'Не вдалося створити файл.';
+    }
+    renderSettingsModal();
+  };
+
+  const uploadInput = document.getElementById('s-upload-input') as HTMLInputElement;
+  document.getElementById('s-upload-json')!.onclick = () => uploadInput.click();
+  uploadInput.onchange = () => {
+    const file = uploadInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const loaded = importSaveJson(String(reader.result ?? ''));
+      if (!loaded) {
+        sfx.playQuizFeedback(false);
+        backupNotice = 'Невірний формат JSON-файлу.';
+      } else {
+        applyLoadedBackup(loaded);
+      }
+      renderSettingsModal();
+    };
+    reader.readAsText(file);
+  };
+
   const backupArea = document.getElementById('s-backup-area') as HTMLTextAreaElement;
   document.getElementById('s-export')!.onclick = () => {
     backupText = exportSaveCode(save);
@@ -1533,19 +1779,7 @@ function renderSettingsModal(): void {
       sfx.playQuizFeedback(false);
       backupNotice = 'Невірний код збереження.';
     } else {
-      Object.assign(save, loaded);
-      sfx.enabled = save.soundEnabled;
-      haptics.enabled = save.hapticsEnabled;
-      music.setTheme(save.theme);
-      music.setVolume(save.musicVolume);
-      music.setEnabled(save.musicEnabled);
-      document.documentElement.dataset.theme = save.theme;
-      syncSnow();
-      gameController.refreshSkins();
-      activeChapterIdx = Math.max(0, Math.min(4, Math.floor((save.highestUnlockedLevel - 1) / 10)));
-      sfx.playWordVictoryChord();
-      backupNotice = 'Прогрес успішно відновлено!';
-      refreshCurrentView();
+      applyLoadedBackup(loaded);
     }
     renderSettingsModal();
   };
@@ -1634,12 +1868,13 @@ function renderBlitzOverModal(): void {
 }
 
 function startEndOfLevelQuiz(prepared: PreparedLevel, stats: RunStats): void {
+  const lang = prepared.lang ?? save.lang;
   quizState = {
     prepared,
     stats,
     index: 0,
     results: prepared.words.map(() => null),
-    currentOptions: getQuizOptions(prepared.words[0], prepared.track, Date.now() + 17),
+    currentOptions: getQuizOptions(prepared.words[0], prepared.track, Date.now() + 17, lang),
     selectedOption: null,
     correctCount: 0,
     quizBonusGears: 0,
@@ -1650,6 +1885,8 @@ function startEndOfLevelQuiz(prepared: PreparedLevel, stats: RunStats): void {
 function renderQuizModal(): void {
   if (!quizState) return;
   const word = quizState.prepared.words[quizState.index];
+  const lang = quizState.prepared.lang ?? save.lang;
+  const langMeta = LANG_META[lang];
   const answered = quizState.selectedOption !== null;
   const ctxPair = getWordContextPair(word, !answered);
   const dots = quizState.results.map((r, i) => `<span class="quiz-dot ${i === quizState!.index && r === null ? 'active' : r === true ? 'ok' : r === false ? 'err' : ''}"></span>`).join('');
@@ -1659,8 +1896,8 @@ function renderQuizModal(): void {
       <p class="modal-sub">Слово ${quizState.index + 1} з ${quizState.prepared.words.length} · Обери переклад (100% = +1 💡)</p>
       <div class="quiz-dots">${dots}</div>
       <div class="quiz-word-box">
-        <strong>${word.en}</strong>
-        <div class="context-sentence">🇬🇧 ${escapeHtml(ctxPair.en)}</div>
+        <strong>${formatWordWithArticle(word)}</strong>
+        <div class="context-sentence">${langMeta.flag} ${escapeHtml(ctxPair.en)}</div>
         <div class="context-sentence-ua">🇺🇦 ${escapeHtml(ctxPair.ua)}</div>
       </div>
       <div class="quiz-options">
@@ -1689,11 +1926,12 @@ function renderQuizModal(): void {
         quizState.quizBonusGears += 15;
         sfx.playQuizFeedback(true);
         haptics.light();
-        upsertDictionaryWord(save, cur, 1, true);
+        const isClean = !quizState.stats.usedRescue && quizState.stats.orderPenaltyTotal <= 15;
+        recordWordReview(save, cur, isClean ? 3 : 2);
       } else {
         sfx.playQuizFeedback(false);
         haptics.blocked();
-        upsertDictionaryWord(save, cur, 0, false);
+        recordWordReview(save, cur, 0);
       }
       renderQuizModal();
     };
@@ -1703,13 +1941,15 @@ function renderQuizModal(): void {
     if (!quizState) return;
     if (quizState.index + 1 < quizState.prepared.words.length) {
       quizState.index += 1;
-      quizState.currentOptions = getQuizOptions(quizState.prepared.words[quizState.index], quizState.prepared.track, Date.now() + quizState.index * 53);
+      const nextWord = quizState.prepared.words[quizState.index];
+      quizState.currentOptions = getQuizOptions(nextWord, quizState.prepared.track, Date.now() + quizState.index * 53, quizState.prepared.lang ?? save.lang);
       quizState.selectedOption = null;
       renderQuizModal();
     } else {
       const bp = quizState.prepared.blueprint;
       const rt = quizState.prepared.runType;
       const earnedHint = quizState.correctCount === quizState.prepared.words.length;
+      const starsEarned = computeLevelStars(quizState.stats, quizState.correctCount, quizState.prepared.words.length);
       if (earnedHint) {
         save.hints += 1;
         save.perfectQuizCount += 1;
@@ -1725,38 +1965,45 @@ function renderQuizModal(): void {
         const dk = quizState.prepared.dailyDateKey ?? getLocalDateKey();
         const isFirstCompletionForDate = markDailyDateCompleted(save, dk);
         if (isFirstCompletionForDate) {
-          if (dk === getLocalDateKey()) {
-            save.dailyStreak = save.lastDailyCompletedDate === getYesterdayKey() ? save.dailyStreak + 1 : 1;
-            save.lastDailyCompletedDate = dk;
-          }
           save.hints += 1;
           addBoosterCharge(save, 'magnet', 1);
           dailyBonusAdded = true;
+          if (dk === getLocalDateKey()) {
+            save.lastDailyCompletedDate = dk;
+          }
         }
         persistSave(save);
       } else if (rt === 'advent' && quizState.prepared.adventDay) {
         adventRewardLabel = grantAdventDoorRewards(quizState.prepared.adventDay);
       } else if (rt === 'expert') {
         expertId = bp.id - 5000;
-        markExpertLevelCleared(save, expertId, earnedHint ? 3 : 2);
+        markExpertLevelCleared(save, expertId, starsEarned);
         unlockedSkins = syncExpertSkinUnlocks(save);
         persistSave(save);
+      } else if (rt === 'review') {
+        save.reviewsCompleted += 1;
+        persistSave(save);
       } else {
-        markLevelCleared(save, bp.id, earnedHint ? 3 : 2);
+        markLevelCleared(save, bp.id, starsEarned);
         syncSnow();
       }
+
+      const xpRes = recordLearningActivity(save, rt === 'review' ? 25 : rt === 'expert' ? 30 : 20);
 
       victoryData = {
         levelId: bp.id,
         expertId,
         levelTitle: bp.title,
-        runType: rt === 'daily' || rt === 'advent' || rt === 'expert' ? rt : 'campaign',
+        runType: rt === 'daily' || rt === 'advent' || rt === 'expert' || rt === 'review' ? rt : 'campaign',
         isBoss: Boolean(bp.isBoss),
         levelGears: bp.rewardGears,
         quizBonus: quizState.quizBonusGears,
         quizCorrect: quizState.correctCount,
         quizTotal: quizState.prepared.words.length,
         earnedHint,
+        starsEarned,
+        xpGained: xpRes.xpAdded,
+        goalJustCompleted: xpRes.goalJustCompleted,
         levelScore: quizState.stats.levelScore,
         orderBonusTotal: quizState.stats.orderBonusTotal,
         orderPenaltyTotal: quizState.stats.orderPenaltyTotal,
@@ -1779,6 +2026,7 @@ function renderVictoryModal(): void {
   const isDaily = v.runType === 'daily';
   const isAdvent = v.runType === 'advent';
   const isExpert = v.runType === 'expert';
+  const isReview = v.runType === 'review';
   const nextId = isExpert ? (v.expertId ?? 1) + 1 : v.levelId + 1;
 
   const title = isDaily
@@ -1787,18 +2035,27 @@ function renderVictoryModal(): void {
       ? '🎄 Віконце Адвенту відкрито!'
       : isExpert
         ? '👑 Експертний рівень пройдено!'
-        : v.isBoss
-          ? '👑 Боса переможено!'
-          : 'Стінку очищено!';
+        : isReview
+          ? '🔁 Повторення завершено!'
+          : v.isBoss
+            ? '👑 Боса переможено!'
+            : 'Стінку очищено!';
 
   const subParts: string[] = [isDaily ? `${v.levelTitle} · Серія: 🔥 ${v.dailyStreak}` : v.levelTitle];
+  if (v.xpGained > 0) subParts.push(`+${v.xpGained} XP`);
+  if (v.goalJustCompleted) subParts.push('Ціль дня! +25 ⚙');
   if (v.earnedHint) subParts.push('100% тест: +1 💡');
   if (v.dailyBonusAdded) subParts.push('Нагорода дня: +1 💡, +1 Магніт');
   if (v.adventRewardLabel) subParts.push(`Подарунок: ${v.adventRewardLabel}`);
   if (v.unlockedSkins && v.unlockedSkins.length > 0) subParts.push(`Новий скін: ${v.unlockedSkins.join(', ')}!`);
 
+  const starsHtml = [0, 1, 2]
+    .map((i) => `<span class="v-star ${i < v.starsEarned ? 'earned' : ''}">${i < v.starsEarned ? '★' : '☆'}</span>`)
+    .join('');
+
   elModalRoot.innerHTML = `
     <div id="modal-victory" class="modal-backdrop"><div class="modal-card">
+      <div class="victory-stars-row">${starsHtml}</div>
       <h2 class="modal-title">${title}</h2>
       <p class="modal-sub">${subParts.join(' · ')}</p>
       <div class="victory-stats">
@@ -1813,9 +2070,11 @@ function renderVictoryModal(): void {
         ${
           isDaily || isAdvent
             ? `<button id="btn-victory-daily" class="brass-btn">🎁 До Адвенту та викликів</button>`
-            : isExpert
-              ? `<button id="btn-victory-next-exp" class="brass-btn">Наступний Експерт (E${nextId})</button>`
-              : `<button id="btn-victory-next" class="brass-btn">Наступний рівень (${nextId})</button>`
+            : isReview
+              ? `<button id="btn-victory-review" class="brass-btn">🔁 Ще повторення</button>`
+              : isExpert
+                ? `<button id="btn-victory-next-exp" class="brass-btn">Наступний Експерт (E${nextId})</button>`
+                : `<button id="btn-victory-next" class="brass-btn">Наступний рівень (${nextId})</button>`
         }
         <div class="modal-actions-row">
           <button id="btn-victory-dict" class="secondary-btn">У Словник</button>
@@ -1829,6 +2088,7 @@ function renderVictoryModal(): void {
     elModalRoot.innerHTML = '';
     showScreen('daily');
   });
+  document.getElementById('btn-victory-review')?.addEventListener('click', launchReview);
   document.getElementById('btn-victory-next-exp')?.addEventListener('click', () => launchExpert(nextId));
   document.getElementById('btn-victory-next')?.addEventListener('click', () => launchLevel(nextId));
   document.getElementById('btn-victory-dict')!.onclick = () => { victoryData = null; elModalRoot.innerHTML = ''; showScreen('dictionary'); };
@@ -1837,15 +2097,27 @@ function renderVictoryModal(): void {
 
 /* ---------- Dictionary ---------- */
 function renderDictionary(): void {
+  const langMeta = LANG_META[save.lang];
+  const langAllWords = getAllWordsForLang(save.lang);
   const unlockedEntries = Object.values(save.dictionary).sort((a, b) => b.lastSeenAt - a.lastSeenAt);
   const q = dictSearch.trim().toLowerCase();
 
   const listToRender =
     dictTab === 'unlocked'
       ? unlockedEntries.filter((e) => (dictFilter === 'ALL' || e.track === dictFilter) && (!q || e.en.toLowerCase().includes(q) || e.ua.toLowerCase().includes(q)))
-      : ALL_WORDS.filter((w) => (dictFilter === 'ALL' || w.track === dictFilter) && (!q || w.en.toLowerCase().includes(q) || w.ua.toLowerCase().includes(q))).map((w) => {
+      : langAllWords.filter((w) => (dictFilter === 'ALL' || w.track === dictFilter) && (!q || w.en.toLowerCase().includes(q) || w.ua.toLowerCase().includes(q))).map((w) => {
           const d = save.dictionary[w.id];
-          return { wordId: w.id, en: w.en, ua: w.ua, track: w.track, mastery: d?.mastery ?? 0, unlocked: Boolean(d) };
+          return {
+            wordId: w.id,
+            en: w.en,
+            ua: w.ua,
+            track: w.track,
+            lang: w.lang ?? save.lang,
+            article: w.article,
+            mastery: d?.mastery ?? 0,
+            unlocked: Boolean(d),
+            entry: d,
+          };
         });
 
   const maxShow = 250;
@@ -1854,17 +2126,17 @@ function renderDictionary(): void {
   elDict.innerHTML = `
     <div class="screen-header">
       <button id="btn-dict-back" class="icon-btn">${ICONS.back}</button>
-      <h1 class="screen-title">Мій Словник</h1>
-      <span class="gear-badge">${unlockedEntries.length}/${ALL_WORDS.length}</span>
+      <h1 class="screen-title">Мій Словник ${langMeta.flag}</h1>
+      <span class="gear-badge">${unlockedEntries.length}/${langAllWords.length}</span>
     </div>
 
     <div class="tab-toggle">
       <button id="btn-tab-unlocked" class="tab-btn ${dictTab === 'unlocked' ? 'active' : ''}">Мої відкриті (${unlockedEntries.length})</button>
-      <button id="btn-tab-all" class="tab-btn ${dictTab === 'all' ? 'active' : ''}">Увесь словник (${ALL_WORDS.length})</button>
+      <button id="btn-tab-all" class="tab-btn ${dictTab === 'all' ? 'active' : ''}">Увесь словник (${langAllWords.length})</button>
     </div>
 
     <div class="brass-panel" style="display:flex;flex-direction:column;gap:7px;">
-      <input id="dict-search" class="search-input" type="search" placeholder="Пошук англійського або українського слова..." value="${escapeHtml(dictSearch)}" />
+      <input id="dict-search" class="search-input" type="search" placeholder="${langMeta.searchPlaceholder}" value="${escapeHtml(dictSearch)}" />
       <div class="filter-scroll">
         <button class="filter-pill ${dictFilter === 'ALL' ? 'active' : ''}" data-filter="ALL">Усі</button>
         ${TRACK_KEYS.map((tk) => `<button class="filter-pill ${dictFilter === tk ? 'active' : ''}" data-filter="${tk}">${TRACK_META[tk].label}</button>`).join('')}
@@ -1873,7 +2145,7 @@ function renderDictionary(): void {
 
     <div class="modal-actions-row">
       <button id="btn-dict-play-match" class="brass-btn" style="font-size:12.5px;">${ICONS.pairs}<span>З'єднай пари</span></button>
-      <button id="btn-dict-play-trainer" class="secondary-btn" style="font-size:12.5px;">🎓 Тренажер</button>
+      <button id="btn-dict-play-trainer" class="secondary-btn" style="font-size:12.5px;">🎓 Тренажер & SRS</button>
     </div>
 
     <div class="dict-list">
@@ -1881,19 +2153,29 @@ function renderDictionary(): void {
         listToRender.length === 0
           ? `<div class="brass-panel empty-state">${dictTab === 'unlocked' && unlockedEntries.length === 0 ? 'Словник поки порожній. Пройди перший рівень або перемкнись на «Увесь словник»!' : 'За цим фільтром слів не знайдено.'}</div>`
           : shownList
-              .map((entry) => {
-                const isUnlocked = 'unlocked' in entry ? entry.unlocked : true;
-                const ctxPair = getWordContextPair({ id: entry.wordId, en: entry.en, ua: entry.ua, track: entry.track }, false);
+              .map((item) => {
+                const isUnlocked = 'unlocked' in item ? item.unlocked : true;
+                const entryObj = 'entry' in item ? item.entry : item;
+                const article = item.article ?? entryObj?.article;
+                const mastery = Math.max(0, Math.min(MASTERY_MAX, item.mastery));
+                const stageLabel = MASTERY_STAGE_LABELS[mastery] ?? 'Нове';
+                const dueNow = isUnlocked && entryObj ? isEntryDueForReview(entryObj) : false;
+                const srsNote = isUnlocked && entryObj ? (dueNow ? '🔁 Повторити' : formatNextReviewShort(entryObj)) : '';
+                const ctxPair = getWordContextPair(
+                  { id: item.wordId, en: item.en, ua: item.ua, track: item.track, lang: item.lang ?? save.lang, article },
+                  false,
+                );
                 return `<div class="dict-row ${isUnlocked ? '' : 'locked-row'}">
                   <div style="min-width:0;">
-                    <div class="dict-word-en">${entry.en}</div>
-                    <div class="dict-word-ua">${entry.ua}</div>
-                    <div class="dict-context">🇬🇧 ${escapeHtml(ctxPair.en)}</div>
+                    <div class="dict-word-en">${item.en}${article ? ` <span class="grammar-tag">${article}</span>` : ''}</div>
+                    <div class="dict-word-ua">${item.ua}</div>
+                    <div class="dict-context">${langMeta.flag} ${escapeHtml(ctxPair.en)}</div>
                     <div class="dict-context-ua">🇺🇦 ${escapeHtml(ctxPair.ua)}</div>
                   </div>
                   <div class="dict-right">
-                    <span class="dict-track">${TRACK_META[entry.track].label}${isUnlocked ? '' : ' · нове'}</span>
-                    <div class="mastery-pips">${[0, 1, 2].map((i) => `<span class="pip ${i < entry.mastery ? 'on' : ''}"></span>`).join('')}</div>
+                    <span class="dict-track">${TRACK_META[item.track].label}${isUnlocked ? '' : ' · нове'}</span>
+                    <div class="mastery-pips" title="${stageLabel}">${[0, 1, 2, 3].map((i) => `<span class="pip ${i < mastery ? (mastery >= 4 ? 'on master' : 'on') : ''}"></span>`).join('')}</div>
+                    ${isUnlocked ? `<span class="srs-pill ${dueNow ? 'due' : ''}">${srsNote}</span>` : ''}
                   </div>
                 </div>`;
               })
@@ -1932,10 +2214,10 @@ function startMiniGame(): void {
   const entries = Object.values(save.dictionary).sort((a, b) => a.mastery - b.mastery || a.lastSeenAt - b.lastSeenAt);
   const isPracticeDeck = entries.length < 4;
   const words: Array<VocabWord & { isUnlockedWord: boolean }> = isPracticeDeck
-    ? STARTER_PRACTICE_WORDS.map((w) => ({ ...w, isUnlockedWord: false }))
-    : entries.slice(0, 6).map((e) => ({ id: e.wordId, en: e.en, ua: e.ua, track: e.track, isUnlockedWord: true }));
+    ? getStarterPracticeWords(save.lang).map((w) => ({ ...w, isUnlockedWord: false }))
+    : entries.slice(0, 6).map((e) => ({ id: e.wordId, en: e.en, ua: e.ua, track: e.track, lang: e.lang ?? save.lang, article: e.article, isUnlockedWord: true }));
   const rng = createRng(Date.now());
-  const left = words.map((w, i) => ({ pairId: `p${i}`, wordId: w.id, text: w.en, isUnlockedWord: w.isUnlockedWord, matched: false }));
+  const left = words.map((w, i) => ({ pairId: `p${i}`, wordId: w.id, text: formatWordWithArticle(w), isUnlockedWord: w.isUnlockedWord, matched: false }));
   const right = words.map((w, i) => ({ pairId: `p${i}`, wordId: w.id, text: w.ua, isUnlockedWord: w.isUnlockedWord, matched: false }));
   shuffleInPlace(left, rng);
   shuffleInPlace(right, rng);
@@ -1950,7 +2232,7 @@ function renderMiniGame(): void {
   elMini.innerHTML = `
     <div class="screen-header">
       <button id="btn-mini-back" class="icon-btn">${ICONS.back}</button>
-      <h1 class="screen-title">З'єднай пари</h1>
+      <h1 class="screen-title">З'єднай пари ${LANG_META[save.lang].flag}</h1>
       <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
     </div>
     <div class="brass-panel minigame-stats"><span>Знайдено: <strong>${mg.matchedCount}/${mg.totalPairs}</strong></span><span>Комбо: <strong>×${Math.max(1, mg.combo)}</strong></span></div>
@@ -1961,7 +2243,7 @@ function renderMiniGame(): void {
     </div>
     ${mg.completed ? `<div class="brass-panel" style="text-align:center;display:flex;flex-direction:column;gap:9px;">
       <strong style="font-family:var(--font-display);font-size:21px;color:var(--brass-bright);">Усі пари з'єднано!</strong>
-      <span style="font-size:13px;color:var(--text-muted);">Комбо: ×${Math.max(1, mg.bestCombo)} · +${mg.rewardGears} шестерень</span>
+      <span style="font-size:13px;color:var(--text-muted);">Комбо: ×${Math.max(1, mg.bestCombo)} · +${mg.rewardGears} шестерень · +10 XP</span>
       <div class="modal-actions-row"><button id="btn-mini-again" class="brass-btn">Ще раунд</button><button id="btn-mini-home" class="secondary-btn">До меню</button></div>
     </div>` : ''}
   `;
@@ -1987,9 +2269,8 @@ function renderMiniGame(): void {
           sfx.playQuizFeedback(true);
           haptics.light();
           if (li.isUnlockedWord && save.dictionary[li.wordId]) {
-            save.dictionary[li.wordId].mastery = Math.min(3, save.dictionary[li.wordId].mastery + 1);
-            save.dictionary[li.wordId].lastSeenAt = Date.now();
-            persistSave(save);
+            const d = save.dictionary[li.wordId];
+            recordWordReview(save, { id: d.wordId, en: d.en, ua: d.ua, track: d.track, lang: d.lang ?? save.lang, article: d.article }, 2);
           }
           miniGame.selectedLeftId = null;
           miniGame.selectedRightId = null;
@@ -1997,6 +2278,7 @@ function renderMiniGame(): void {
             miniGame.completed = true;
             miniGame.rewardGears = 30 + Math.max(0, miniGame.bestCombo - 1) * 5;
             save.gears += miniGame.rewardGears;
+            recordLearningActivity(save, 10);
             persistSave(save);
             sfx.playWordVictoryChord();
             haptics.victory();
