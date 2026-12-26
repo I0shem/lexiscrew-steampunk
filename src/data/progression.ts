@@ -1,4 +1,5 @@
 import {
+  ALL_LANGS,
   EXPERT_UNLOCK_LEVELS,
   type BoosterType,
   type ChapterThemeId,
@@ -165,11 +166,30 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     desc: 'Відкрий слова щонайменше у 2 різних мовах',
     rewardGears: 80,
     isUnlocked: (s) => {
-      const counts = (['en', 'es', 'it', 'pl'] as const).map((lg) =>
+      const counts = ALL_LANGS.map((lg) =>
         lg === s.lang ? Object.keys(s.dictionary).length : Object.keys(s.langProgress?.[lg]?.dictionary ?? {}).length,
       );
       return counts.filter((c) => c > 0).length >= 2;
     },
+  },
+  {
+    id: 'polyglot_4',
+    title: 'Посол Поліглотів',
+    desc: 'Відкрий слова щонайменше у 4 різних мовах',
+    rewardGears: 120,
+    isUnlocked: (s) => {
+      const counts = ALL_LANGS.map((lg) =>
+        lg === s.lang ? Object.keys(s.dictionary).length : Object.keys(s.langProgress?.[lg]?.dictionary ?? {}).length,
+      );
+      return counts.filter((c) => c > 0).length >= 4;
+    },
+  },
+  {
+    id: 'article_master',
+    title: 'Знавець Артиклів',
+    desc: 'Дай 15 правильних відповідей у вправі «Артиклі»',
+    rewardGears: 75,
+    isUnlocked: (s) => s.articleCorrect >= 15,
   },
   { id: 'srs_review_3', title: 'Майстер Памʼяті', desc: 'Пройди 3 сесії інтервального повторення', rewardGears: 70, isUnlocked: (s) => s.reviewsCompleted >= 3 },
   {

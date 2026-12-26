@@ -557,6 +557,10 @@ const ALL_WORDS_BY_LANG: Record<TargetLang, VocabWord[]> = {
   es: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.es[t]),
   it: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.it[t]),
   pl: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.pl[t]),
+  de: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.de[t]),
+  fr: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.fr[t]),
+  pt: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.pt[t]),
+  cz: ALL_TRACKS.flatMap((t) => MULTILANG_VOCAB.cz[t]),
 };
 
 export function getVocabularyForLang(lang: TargetLang): Record<VocabTrack, VocabWord[]> {
@@ -580,9 +584,13 @@ const DIGRAPHS_BY_LANG: Record<TargetLang, readonly string[]> = {
   es: ['CH', 'LL', 'RR', 'QU', 'GU', 'ÓN'],
   it: ['GLI', 'GN', 'SC', 'CH', 'GH', 'ZZ'],
   pl: ['SZ', 'CZ', 'RZ', 'DZ', 'DŹ', 'DŻ', 'CH', 'ŚĆ'],
+  de: ['SCH', 'CH', 'CK', 'EI', 'IE', 'EU', 'AU', 'ST', 'SP'],
+  fr: ['EAU', 'CH', 'OU', 'AU', 'ON', 'AN', 'EN', 'IN', 'GN', 'PH', 'QU'],
+  pt: ['CH', 'LH', 'NH', 'RR', 'SS', 'QU', 'GU', 'ÃO'],
+  cz: ['CH', 'DŽ', 'OU', 'AU'],
 };
 
-export const DIACRITIC_RE = /[ÁÉÍÓÚÜÑÀÈÌÒÙĄĆĘŁŃŚŹŻ]/u;
+export const DIACRITIC_RE = /[ÁÀÂÃÄĄĆČĎÉÈÊËĘĚÍÌÎÏŁŃŇÓÒÔÕÖŘŚŠŤÚÙÛÜŮÝŹŻŽÑÇ]/u;
 
 export function hasDiacritic(token: string): boolean {
   return DIACRITIC_RE.test(token);

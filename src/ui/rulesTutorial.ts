@@ -56,8 +56,8 @@ const TUTORIAL_SLIDES = [
   {
     emoji: '👑',
     title: '5. Режими навчання та Експерт 50+',
-    body: 'Окрім 5 глав кампанії, тренуй словник (6000+ слів у 18 темах!) у «СловоДрук» (Wordle), «Тренажері», «Зʼєднай пари», «Бліці» й «Адвенті» (пропущені дні можна пройти будь-коли). Після 50 рівнів відкриється режим Експерт із 4 унікальними скінами!',
-    visual: '50 рівнів → Цитадель Експертів (C2)',
+    body: 'Окрім 5 глав кампанії, тренуй 8 мов (🇬🇧🇪🇸🇮🇹🇵🇱🇩🇪🇫🇷🇵🇹🇨🇿) у «СловоДрук» (Wordle), «Тренажері» (Cloze, тест, SRS, артиклі), «Зʼєднай пари», «Бліці» й «Адвенті». Після 50 рівнів відкриється режим Експерт із 4 ексклюзивними скінами!',
+    visual: '8 мов · 13 400+ слів · Експерт (C2)',
   },
 ];
 
@@ -113,7 +113,7 @@ export function renderRulesScreen(
     </div>
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Комбо «Чистий друк» та діакритика</span></p>
-      <p class="rules-text">За кожне слово без жодної літери в буфері множник шестерень зростає: <strong>×1.0 → ×1.5 → ×2.0 → ×3.0</strong>. Літери з діакритикою (<strong>Ñ, Á..Ü, À..Ù, Ą..Ż</strong>) мають <strong>золотий обід</strong> на дошці — їх легко впізнати!</p>
+      <p class="rules-text">За кожне слово без жодної літери в буфері множник шестерень зростає: <strong>×1.0 → ×1.5 → ×2.0 → ×3.0</strong>. Літери з діакритикою (<strong>Ñ, Ä..Ü, Ç, É..Ê, Ã..Õ, Ą..Ż, Č..Ž</strong>) мають <strong>золотий обід</strong> на дошці — їх легко впізнати!</p>
     </div>
   `;
 
@@ -126,7 +126,7 @@ export function renderRulesScreen(
     </div>
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Бустери та підказки</span></p>
-      <div class="rule-row"><span class="rule-ico">💡</span><div><strong>Розумна підказка</strong><div class="rule-desc">Відкриває наступну літеру, показує переклад і двомовне контекстне речення, а також підсвічує клавішу.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">💡</span><div><strong>Розумна підказка</strong><div class="rule-desc">Відкриває наступну літеру, показує переклад, артикль/рід і двомовне контекстне речення, а також підсвічує клавішу.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔩</span><div><strong>Дриль</strong><div class="rule-desc">Додає +1 запасний отвір у буфері (до 8).</div></div></div>
       <div class="rule-row"><span class="rule-ico">🧲</span><div><strong>Магніт</strong><div class="rule-desc">Витягує потрібну літеру навіть з-під пластин чи броні.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔨</span><div><strong>Молоток</strong><div class="rule-desc">Одразу розбиває будь-яку обрану пластину.</div></div></div>
@@ -137,12 +137,13 @@ export function renderRulesScreen(
   const modesHtml = `
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Режими гри та навчання</span></p>
-      <div class="rule-row"><span class="rule-ico">🌍</span><div><strong>4 мови в одному застосунку</strong><div class="rule-desc">Вивчай 🇬🇧 англійську, 🇪🇸 іспанську, 🇮🇹 італійську та 🇵🇱 польську з окремим прогресом, словником і артиклями/родами.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🌍</span><div><strong>8 мов в одному застосунку</strong><div class="rule-desc">Вивчай 🇬🇧 EN, 🇪🇸 ES, 🇮🇹 IT, 🇵🇱 PL, 🇩🇪 DE, 🇫🇷 FR, 🇵🇹 PT та 🇨🇿 CZ з окремим прогресом, словником і артиклями/родами.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔁</span><div><strong>Автоматичне повторення (SRS)</strong><div class="rule-desc">Гра сама відстежує твої помилки та повертає слова в потрібний час через 4 стадії засвоєння (Знайоме → Майстер).</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🏷️</span><div><strong>Тренажер «Артиклі / Рід»</strong><div class="rule-desc">Окрема вкладка у Тренажері: обирай правильний артикль або рід (a/an, el/la, il/la/lo/lʼ, der/die/das, le/la/lʼ, o/a, m./ż./n., m./ž./s.) із граматичною підказкою.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🗺️</span><div><strong>Мапа глав (1–50) і зірки</strong><div class="rule-desc">5 глав із різними темами та Босами кожні 5 рівнів. Максимум — 150 ★ зірок на кожну мову!</div></div></div>
       <div class="rule-row"><span class="rule-ico">👑</span><div><strong>Режим Експерт (після 50 рівнів)</strong><div class="rule-desc">Цитадель із рідкісними словами C2, штрафом −25 оч. і 4 ексклюзивними скінами.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔤</span><div><strong>СловоДрук (Wordle)</strong><div class="rule-desc">Вгадуй слово на 5, 6 або 7 літер із власною клавіатурою діакритики для кожної мови.</div></div></div>
-      <div class="rule-row"><span class="rule-ico">🎓</span><div><strong>Тренажер і «Помилки & SRS»</strong><div class="rule-desc">Вправляйся вставляти слова у речення (Cloze), тест на 10 слів та цільове повторення помилок.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🎓</span><div><strong>Тренажер і «Помилки & SRS»</strong><div class="rule-desc">Вправляйся вставляти слова у речення (Cloze), тест на 10 слів, цільове повторення помилок і тренування артиклів/роду.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🧊</span><div><strong>Щоденна ціль XP & Заморозка</strong><div class="rule-desc">Обирай 30/50/100 XP щодня (+25 ⚙ за ціль). Заморозка (до 2 шт.) автоматично рятує серію при пропущеному дні.</div></div></div>
     </div>
   `;

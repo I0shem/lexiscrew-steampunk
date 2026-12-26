@@ -17,6 +17,7 @@ import {
   formatWordWithArticle,
   getAllWordsForLang,
   getWordlePool,
+  hasDiacritic,
 } from '../data/vocabulary';
 import { sfx } from '../audio/sfx';
 import { haptics } from '../audio/haptics';
@@ -72,10 +73,35 @@ const KB_ROWS_BY_LANG: Record<TargetLang, string[][]> = {
     ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
     ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
   ],
+  de: [
+    ['Ä', 'Ö', 'Ü'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
+  fr: [
+    ['À', 'Â', 'Ç', 'É', 'È', 'Ê', 'Î', 'Ô', 'Ù', 'Û'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
+  pt: [
+    ['Á', 'À', 'Â', 'Ã', 'Ç', 'É', 'Ê', 'Í', 'Ó', 'Ô', 'Õ', 'Ú'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
+  cz: [
+    ['Á', 'Č', 'Ď', 'É', 'Ě', 'Í', 'Ň', 'Ó'],
+    ['Ř', 'Š', 'Ť', 'Ú', 'Ů', 'Ý', 'Ž'],
+    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+    ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ],
 };
 
-const VOWELS_RE = /[AEIOUYÁÉÍÓÚÜÀÈÌÒÙĄĘ]/u;
-const WORD_LETTER_RE = /^[A-ZÁÉÍÓÚÜÑÀÈÌÒÙĄĆĘŁŃŚŹŻ]$/u;
+const VOWELS_RE = /[AEIOUYÁÀÂÃÄĄÉÈÊËĘĚÍÌÎÏÓÒÔÕÖÚÙÛÜŮÝ]/u;
+const WORD_LETTER_RE = /^[A-ZÁÀÂÃÄĄĆČĎÉÈÊËĘĚÍÌÎÏŁŃŇÓÒÔÕÖŘŚŠŤÚÙÛÜŮÝŹŻŽÑÇ]$/u;
 
 function getWordSetForLang(lang: TargetLang): Set<string> {
   return new Set(getAllWordsForLang(lang).map((w) => w.en));
@@ -211,7 +237,8 @@ export function applyWordleInput(
     }
     const guess = state.currentGuess;
     const wordSet = getWordSetForLang(state.lang);
-    if (!wordSet.has(guess) && !VOWELS_RE.test(guess)) {
+    const hasVowelOrSyllabic = VOWELS_RE.test(guess) || (state.lang === 'cz' && /[RL]/.test(guess));
+    if (!wordSet.has(guess) && !hasVowelOrSyllabic) {
       state.message = `Введи коректне слово (${LANG_META[state.lang].label.toLowerCase()}).`;
       state.shakeRow = true;
       sfx.playBlocked();
@@ -383,18 +410,20 @@ export function renderWordleScreen(
       </div>
     ` : `
       <div class="wordle-kb">
-        ${kbRows.map((row, ri) => `
-          <div class="wordle-kb-row ${state.lang !== 'en' && ri === 0 ? 'diacritic-row' : ''}">
+        ${kbRows.map((row) => {
+          const isDiaRow = row.every((k) => k.length === 1 && hasDiacritic(k));
+          return `
+          <div class="wordle-kb-row ${isDiaRow ? 'diacritic-row' : ''}">
             ${row.map((k) => {
               const st = state.keyStates[k];
               const cls = ['w-key'];
               if (k === 'ENTER' || k === 'BACK') cls.push('wide');
-              if (state.lang !== 'en' && ri === 0) cls.push('diacritic-key');
+              if (k.length === 1 && hasDiacritic(k)) cls.push('diacritic-key');
               if (st) cls.push(`w-${st}`);
               return `<button class="${cls.join(' ')}" data-wkey="${k}">${k === 'BACK' ? '⌫' : k === 'ENTER' ? 'OK' : k}</button>`;
             }).join('')}
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('')}
       </div>
     `}
   `;

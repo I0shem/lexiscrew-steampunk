@@ -46,12 +46,11 @@ export function createDefaultLangProfile(lang: TargetLang): LangProfileState {
 }
 
 function createEmptyLangProgressMap(): Record<TargetLang, LangProfileState> {
-  return {
-    en: createDefaultLangProfile('en'),
-    es: createDefaultLangProfile('es'),
-    it: createDefaultLangProfile('it'),
-    pl: createDefaultLangProfile('pl'),
-  };
+  const map = {} as Record<TargetLang, LangProfileState>;
+  for (const lg of ALL_LANGS) {
+    map[lg] = createDefaultLangProfile(lg);
+  }
+  return map;
 }
 
 function syncActiveToLangProfile(save: SaveState): void {
@@ -129,6 +128,7 @@ export function createDefaultSave(): SaveState {
     lastWordleDailyDate: en.lastWordleDailyDate,
     trainerCorrect: 0,
     trainerBestStreak: 0,
+    articleCorrect: 0,
     dailyStreak: 0,
     bestDailyStreak: 0,
     streakFreezes: 1,
@@ -330,6 +330,7 @@ export function loadSave(): SaveState {
       lastWordleDailyDate: activeProf.lastWordleDailyDate,
       trainerCorrect: Math.floor(clampNum(p.trainerCorrect, 0)),
       trainerBestStreak: Math.floor(clampNum(p.trainerBestStreak, 0)),
+      articleCorrect: Math.floor(clampNum(p.articleCorrect, 0)),
       dailyStreak,
       bestDailyStreak: Math.max(dailyStreak, Math.floor(clampNum(p.bestDailyStreak, dailyStreak))),
       streakFreezes: Math.floor(clampNum(p.streakFreezes, fb.streakFreezes, 0, STREAK_FREEZE_MAX)),
@@ -373,12 +374,11 @@ export function switchActiveLanguage(save: SaveState, newLang: TargetLang): void
 
 export function getTotalLearnedWordsAllLangs(save: SaveState): Record<TargetLang, number> {
   syncActiveToLangProfile(save);
-  return {
-    en: Object.keys(save.langProgress.en.dictionary).length,
-    es: Object.keys(save.langProgress.es.dictionary).length,
-    it: Object.keys(save.langProgress.it.dictionary).length,
-    pl: Object.keys(save.langProgress.pl.dictionary).length,
-  };
+  const counts = {} as Record<TargetLang, number>;
+  for (const lg of ALL_LANGS) {
+    counts[lg] = Object.keys(save.langProgress[lg]?.dictionary ?? {}).length;
+  }
+  return counts;
 }
 
 export function exportSaveCode(save: SaveState): string {

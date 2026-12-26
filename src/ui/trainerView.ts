@@ -8,6 +8,7 @@ import {
   LANG_META,
   TRACK_META,
   type SaveState,
+  type TargetLang,
   type VocabTrack,
   type VocabWord,
 } from '../data/types';
@@ -23,8 +24,10 @@ import { sfx } from '../audio/sfx';
 import { haptics } from '../audio/haptics';
 import { ICONS } from './icons';
 
+export type TrainerTab = 'cloze' | 'sprint' | 'mistakes' | 'articles';
+
 export interface TrainerState {
-  tab: 'cloze' | 'sprint' | 'mistakes';
+  tab: TrainerTab;
   track: 'ALL' | 'MINE' | VocabTrack;
   // Cloze
   clozeWord: VocabWord;
@@ -46,6 +49,61 @@ export interface TrainerState {
   mistakeCorrect: number;
   mistakeDone: boolean;
   mistakeIsFallback: boolean;
+  // Articles / Gender mini-exercise
+  articleWord: VocabWord;
+  articleExpected: string;
+  articleChosen: string | null;
+  articleStreak: number;
+}
+
+const ARTICLE_CHOICES_BY_LANG: Record<TargetLang, readonly string[]> = {
+  en: ['a', 'an'],
+  es: ['el', 'la'],
+  it: ['il', 'la', 'lo', 'lʼ'],
+  pl: ['m.', 'ż.', 'n.'],
+  de: ['der', 'die', 'das'],
+  fr: ['le', 'la', 'lʼ'],
+  pt: ['o', 'a'],
+  cz: ['m.', 'ž.', 's.'],
+};
+
+const ARTICLE_TIP_BY_LANG: Record<TargetLang, string> = {
+  en: 'Артикль «an» ставиться перед голосним звуком (a, e, i, o, u та німим h: hour, honest), а «a» — перед приголосним звуком (у т. ч. uni-, use-, eu-, one).',
+  es: 'В іспанській: іменники на -o зазвичай чоловічого роду (el), на -a / -ción / -dad — жіночого (la). Є винятки (el agua, el mapa, la mano).',
+  it: 'В італійській: «il» (чоловічий перед приголосною), «lo» (перед s+приголосна, z, gn, ps), «la» (жіночий), «lʼ» (перед голосною).',
+  pl: 'У польській: «m.» — чоловічий рід (rodzaj męski), «ż.» — жіночий (часто -a), «n.» — середній (часто -o, -e, -ę).',
+  de: 'У німецькій рід потрібно запамʼятовувати з артиклем: «der» (чол.), «die» (жін., завжди -ung/-heit/-keit), «das» (середн., часто -chen/-lein/-ment).',
+  fr: 'У французькій: «le» (чол.), «la» (жін., часто -tion/-té/-ée), «lʼ» — перед голосною або німим h.',
+  pt: 'У португальській: «o» (чоловічий, часто -o), «a» (жіночий, часто -a / -ção / -dade).',
+  cz: 'У чеській: «m.» — чоловічий (mužský), «ž.» — жіночий (ženský, часто -a/-e/-ost), «s.» — середній (střední, часто -o/-í).',
+};
+
+function getEnglishIndefiniteArticle(rawWord: string): 'a' | 'an' {
+  const w = rawWord.toUpperCase();
+  if (/^(HOUR|HONEST|HONOR|HONOUR|HEIR|HERB)/.test(w)) return 'an';
+  if (/^(UNI(T|VERSE|VERSITY|CORN|FORM|ON|QUE)|USE|USER|USUAL|UTENSIL|EU|ONE|ONCE)/.test(w)) return 'a';
+  return /^[AEIOU]/.test(w) ? 'an' : 'a';
+}
+
+function makeArticleQuestion(
+  save: SaveState,
+  track: 'ALL' | 'MINE' | VocabTrack,
+): { word: VocabWord; expected: string } {
+  const rng = createRng(Date.now() ^ Math.floor(Math.random() * 999999) ^ 0x5f37);
+  const choices = new Set(ARTICLE_CHOICES_BY_LANG[save.lang]);
+  let pool = getPool(save, track);
+  if (save.lang === 'en') {
+    const filtered = pool.filter((w) => w.en.length >= 3);
+    const pickPool = filtered.length > 0 ? filtered : getAllWordsForLang('en');
+    const word = pickPool[Math.floor(rng() * pickPool.length)];
+    return { word, expected: getEnglishIndefiniteArticle(word.en) };
+  }
+  let valid = pool.filter((w) => w.article && choices.has(w.article));
+  if (valid.length === 0) {
+    valid = getAllWordsForLang(save.lang).filter((w) => w.article && choices.has(w.article));
+  }
+  const word = valid[Math.floor(rng() * valid.length)] ?? pool[0];
+  return { word, expected: word.article ?? ARTICLE_CHOICES_BY_LANG[save.lang][0] };
 }
 
 function getPool(save: SaveState, track: 'ALL' | 'MINE' | VocabTrack): VocabWord[] {
@@ -134,12 +192,13 @@ function makeMistakeSession(save: SaveState): { queue: VocabWord[]; opts: string
 
 export function createTrainerState(
   save: SaveState,
-  tab: 'cloze' | 'sprint' | 'mistakes' = 'cloze',
+  tab: TrainerTab = 'cloze',
   track: 'ALL' | 'MINE' | VocabTrack = 'ALL',
 ): TrainerState {
   const c = makeClozeQuestion(save, track);
   const sp = makeSprintSession(save, track);
   const ms = makeMistakeSession(save);
+  const art = makeArticleQuestion(save, track);
   return {
     tab,
     track,
@@ -160,6 +219,10 @@ export function createTrainerState(
     mistakeCorrect: 0,
     mistakeDone: false,
     mistakeIsFallback: ms.isFallback,
+    articleWord: art.word,
+    articleExpected: art.expected,
+    articleChosen: null,
+    articleStreak: 0,
   };
 }
 
@@ -263,6 +326,48 @@ export function renderTrainerScreen(
         </div>
       `;
     }
+  } else if (state.tab === 'articles') {
+    const choices = ARTICLE_CHOICES_BY_LANG[save.lang];
+    const answered = state.articleChosen !== null;
+    const isCorrect = answered && state.articleChosen === state.articleExpected;
+    const ctxPair = getWordContextPair(state.articleWord, false);
+    const gridCls = choices.length === 3 ? 'article-choices-grid cols-3' : 'article-choices-grid';
+    bodyHtml = `
+      <div class="brass-panel trainer-card">
+        <div class="paper-top-meta" style="color:var(--text-muted);">
+          <span>${TRACK_META[state.articleWord.track].label} · ${langMeta.label}</span>
+          <span>Серія: 🔥 ${state.articleStreak} · Вірно: ${save.articleCorrect}</span>
+        </div>
+        <div class="quiz-word-box" style="text-align:center;">
+          <div style="font-size:12px;color:var(--ink-muted);margin-bottom:4px;">Обери правильний артикль / рід:</div>
+          <div style="font-size:26px;font-weight:800;letter-spacing:0.04em;">
+            <span style="color:var(--brass-bright);margin-right:6px;">${answered ? state.articleExpected : '___'}</span>${state.articleWord.en}
+          </div>
+          <div style="font-size:14px;margin-top:4px;color:var(--ink-muted);">🇺🇦 ${state.articleWord.ua}</div>
+        </div>
+        <div class="${gridCls}">
+          ${choices
+            .map((ch, idx) => {
+              const cls = ['quiz-option', 'article-choice-btn'];
+              if (answered) {
+                if (ch === state.articleExpected) cls.push('correct');
+                else if (ch === state.articleChosen) cls.push('wrong');
+              }
+              return `<button id="tr-art-${idx}" class="${cls.join(' ')}" data-art="${ch}" ${answered ? 'disabled' : ''}>${ch}</button>`;
+            })
+            .join('')}
+        </div>
+        ${answered ? `
+          <div class="grammar-tip-box">
+            <strong>${isCorrect ? '✓ Правильно! +6 ⚙ · +3 XP' : `✕ Правильна відповідь: «${state.articleExpected}»`}</strong>
+            <div style="margin-top:4px;">💡 ${ARTICLE_TIP_BY_LANG[save.lang]}</div>
+            <div class="context-sentence" style="margin-top:6px;">${langMeta.flag} ${ctxPair.en}</div>
+            <div class="context-sentence-ua">🇺🇦 ${ctxPair.ua}</div>
+          </div>
+          <button id="tr-art-next" class="brass-btn">Наступне слово →</button>
+        ` : ''}
+      </div>
+    `;
   } else if (state.sprintDone) {
     const bonus = state.sprintCorrect * 6 + (state.sprintCorrect === state.sprintQueue.length ? 30 : 0);
     bodyHtml = `
@@ -320,10 +425,11 @@ export function renderTrainerScreen(
       <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
     </div>
 
-    <div class="tab-toggle trainer-tabs-3">
-      <button id="tr-tab-cloze" class="tab-btn ${state.tab === 'cloze' ? 'active' : ''}">У речення</button>
+    <div class="tab-toggle trainer-tabs-4">
+      <button id="tr-tab-cloze" class="tab-btn ${state.tab === 'cloze' ? 'active' : ''}">Речення</button>
       <button id="tr-tab-sprint" class="tab-btn ${state.tab === 'sprint' ? 'active' : ''}">Тест (10)</button>
       <button id="tr-tab-mistakes" class="tab-btn ${state.tab === 'mistakes' ? 'active' : ''}">🔁 SRS${dueCount > 0 ? ` (${dueCount})` : ''}</button>
+      <button id="tr-tab-articles" class="tab-btn ${state.tab === 'articles' ? 'active' : ''}">🏷️ Артиклі</button>
     </div>
 
     ${
@@ -363,6 +469,14 @@ export function renderTrainerScreen(
     state.mistakeIsFallback = ms.isFallback;
     callbacks.onRerender();
   };
+  document.getElementById('tr-tab-articles')!.onclick = () => {
+    state.tab = 'articles';
+    const art = makeArticleQuestion(save, state.track);
+    state.articleWord = art.word;
+    state.articleExpected = art.expected;
+    state.articleChosen = null;
+    callbacks.onRerender();
+  };
 
   document.getElementById('tr-track')?.addEventListener('change', (ev) => {
     const val = (ev.target as HTMLSelectElement).value as 'ALL' | 'MINE' | VocabTrack;
@@ -378,6 +492,43 @@ export function renderTrainerScreen(
     state.sprintChosen = null;
     state.sprintCorrect = 0;
     state.sprintDone = false;
+    const art = makeArticleQuestion(save, val);
+    state.articleWord = art.word;
+    state.articleExpected = art.expected;
+    state.articleChosen = null;
+    callbacks.onRerender();
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-art]').forEach((b) => {
+    b.onclick = () => {
+      if (state.articleChosen !== null) return;
+      state.articleChosen = b.dataset.art!;
+      const ok = state.articleChosen === state.articleExpected;
+      if (ok) {
+        state.articleStreak += 1;
+        save.articleCorrect += 1;
+        save.gears += 6;
+        recordWordReview(save, state.articleWord, 2);
+        recordLearningActivity(save, 3);
+        persistSave(save);
+        sfx.playQuizFeedback(true);
+        haptics.light();
+      } else {
+        state.articleStreak = 0;
+        recordWordReview(save, state.articleWord, 0);
+        persistSave(save);
+        sfx.playQuizFeedback(false);
+        haptics.blocked();
+      }
+      callbacks.onRerender();
+    };
+  });
+
+  document.getElementById('tr-art-next')?.addEventListener('click', () => {
+    const art = makeArticleQuestion(save, state.track);
+    state.articleWord = art.word;
+    state.articleExpected = art.expected;
+    state.articleChosen = null;
     callbacks.onRerender();
   });
 

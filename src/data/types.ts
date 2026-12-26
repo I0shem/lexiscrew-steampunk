@@ -29,9 +29,9 @@ export const ALL_TRACKS: VocabTrack[] = [
   'FOOD', 'NATURE', 'MEDICINE', 'ART', 'HISTORY', 'EMOTIONS', 'SPORT', 'EXPERT',
 ];
 
-export type TargetLang = 'en' | 'es' | 'it' | 'pl';
+export type TargetLang = 'en' | 'es' | 'it' | 'pl' | 'de' | 'fr' | 'pt' | 'cz';
 
-export const ALL_LANGS: TargetLang[] = ['en', 'es', 'it', 'pl'];
+export const ALL_LANGS: TargetLang[] = ['en', 'es', 'it', 'pl', 'de', 'fr', 'pt', 'cz'];
 
 export const LANG_META: Record<
   TargetLang,
@@ -90,6 +90,50 @@ export const LANG_META: Record<
     promptCollect: 'Збери польське слово',
     searchPlaceholder: 'Пошук польського або українського слова...',
     cityBadge: 'Краків',
+  },
+  de: {
+    code: 'de',
+    flag: '🇩🇪',
+    label: 'Німецька',
+    shortCode: 'DE',
+    pairUaToTarget: 'UA→DE',
+    pairTargetToUa: 'DE→UA',
+    promptCollect: 'Збери німецьке слово',
+    searchPlaceholder: 'Пошук німецького або українського слова...',
+    cityBadge: 'Берлін',
+  },
+  fr: {
+    code: 'fr',
+    flag: '🇫🇷',
+    label: 'Французька',
+    shortCode: 'FR',
+    pairUaToTarget: 'UA→FR',
+    pairTargetToUa: 'FR→UA',
+    promptCollect: 'Збери французьке слово',
+    searchPlaceholder: 'Пошук французького або українського слова...',
+    cityBadge: 'Париж',
+  },
+  pt: {
+    code: 'pt',
+    flag: '🇵🇹',
+    label: 'Португальська',
+    shortCode: 'PT',
+    pairUaToTarget: 'UA→PT',
+    pairTargetToUa: 'PT→UA',
+    promptCollect: 'Збери португальське слово',
+    searchPlaceholder: 'Пошук португальського або українського слова...',
+    cityBadge: 'Лісабон',
+  },
+  cz: {
+    code: 'cz',
+    flag: '🇨🇿',
+    label: 'Чеська',
+    shortCode: 'CZ',
+    pairUaToTarget: 'UA→CZ',
+    pairTargetToUa: 'CZ→UA',
+    promptCollect: 'Збери чеське слово',
+    searchPlaceholder: 'Пошук чеського або українського слова...',
+    cityBadge: 'Прага',
   },
 };
 
@@ -301,6 +345,7 @@ export interface SaveState {
   lastWordleDailyDate: string | null;
   trainerCorrect: number;
   trainerBestStreak: number;
+  articleCorrect: number;
   dailyStreak: number;
   bestDailyStreak: number;
   streakFreezes: number;

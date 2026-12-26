@@ -11,6 +11,10 @@ const ALL_TRACKS = [
   'FOOD', 'NATURE', 'MEDICINE', 'ART', 'HISTORY', 'EMOTIONS', 'SPORT', 'EXPERT',
 ];
 
+const EXPECTED_LANGS = ['en', 'es', 'it', 'pl', 'de', 'fr', 'pt', 'cz'];
+const TERM_CLEAN_RE = /[^A-ZÁÀÂÃÄĄĆČĎÉÈÊËĘĚÍÌÎÏŁŃŇÓÒÔÕÖŘŚŠŤÚÙÛÜŮÝŹŻŽÑÇ]/gu;
+const DIA_RE = /[ÁÀÂÃÄĄĆČĎÉÈÊËĘĚÍÌÎÏŁŃŇÓÒÔÕÖŘŚŠŤÚÙÛÜŮÝŹŻŽÑÇ]/u;
+
 function walkFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -20,10 +24,78 @@ function walkFiles(dir, out = []) {
   return out;
 }
 
+function parseRawDeckBlock(text, varName) {
+  const blockMatch = text.match(new RegExp(`const ${varName}: RawDeck = \\{([\\s\\S]*?)\\n\\};`));
+  assert.ok(blockMatch, `Missing ${varName}`);
+  const block = blockMatch[1];
+  for (const track of ALL_TRACKS) {
+    assert.match(block, new RegExp(`\\b${track}:\\s*\\[`), `${varName} missing track ${track}`);
+  }
+  const entries = [];
+  for (const m of block.matchAll(/\['([^']+)',\s*'([^']+)'(?:,\s*'([^']+)')?\]/g)) {
+    entries.push([m[1], m[2], m[3]]);
+  }
+  return entries;
+}
+
+function parseCompactExportBlock(text, exportName) {
+  const blockMatch = text.match(new RegExp(`export const ${exportName}: Record<VocabTrack, string> = \\{([\\s\\S]*?)\\n\\};`));
+  assert.ok(blockMatch, `Missing ${exportName}`);
+  const block = blockMatch[1];
+  for (const track of ALL_TRACKS) {
+    assert.match(block, new RegExp(`\\b${track}:`), `${exportName} missing track ${track}`);
+  }
+  const entries = [];
+  for (const m of block.matchAll(/'([^']+)'/g)) {
+    const raw = m[1];
+    if (!raw.includes('=')) continue;
+    for (const chunk of raw.split(';')) {
+      const t = chunk.trim();
+      if (!t || !t.includes('=')) continue;
+      const parts = t.split('=');
+      if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
+        entries.push([parts[0].trim(), parts[1].trim(), parts[2]?.trim() || undefined]);
+      }
+    }
+  }
+  return entries;
+}
+
+function summarizeDeck(entries) {
+  const byTerm = new Map();
+  let diacritics = 0;
+  let articles = 0;
+  for (const [termRaw, ua, article] of entries) {
+    const term = termRaw.toUpperCase().replace(TERM_CLEAN_RE, '');
+    assert.ok(term.length >= 2, `Truncated word: ${termRaw}`);
+    assert.ok(ua.length >= 1, `Missing translation for: ${termRaw}`);
+    const existing = byTerm.get(term);
+    if (existing) {
+      if (!existing.article && article) existing.article = article;
+    } else {
+      byTerm.set(term, { term, ua, article });
+    }
+  }
+  for (const { term, article } of byTerm.values()) {
+    if (DIA_RE.test(term)) diacritics += 1;
+    if (article) articles += 1;
+  }
+  const terms = [...byTerm.keys()];
+  return {
+    raw: entries.length,
+    unique: byTerm.size,
+    l5: terms.filter((t) => t.length === 5).length,
+    l6: terms.filter((t) => t.length === 6).length,
+    l7: terms.filter((t) => t.length === 7).length,
+    diacritics,
+    articles,
+  };
+}
+
 test('No Russian language code or Russian-only Cyrillic characters in src/', () => {
-  const tsFiles = walkFiles(srcDir).filter((f) => f.endsWith('.ts') || f.endsWith('.css'));
+  const files = walkFiles(srcDir).filter((f) => f.endsWith('.ts') || f.endsWith('.css'));
   const ruCharRe = /[ЫЭЪЁыэъё]/;
-  for (const file of tsFiles) {
+  for (const file of files) {
     const content = fs.readFileSync(file, 'utf8');
     assert.equal(
       ruCharRe.test(content),
@@ -32,47 +104,50 @@ test('No Russian language code or Russian-only Cyrillic characters in src/', () 
     );
   }
   const typesText = fs.readFileSync(path.join(srcDir, 'data', 'types.ts'), 'utf8');
-  assert.match(typesText, /ALL_LANGS:\s*TargetLang\[\]\s*=\s*\['en',\s*'es',\s*'it',\s*'pl'\]/);
+  const expectedRe = new RegExp(`ALL_LANGS:\\s*TargetLang\\[\\]\\s*=\\s*\\[${EXPECTED_LANGS.map((l) => `'${l}'`).join(',\\s*')}\\]`);
+  assert.match(typesText, expectedRe);
   assert.equal(/\bru\b/.test(typesText.match(/TargetLang\s*=\s*[^;]+;/)?.[0] ?? ''), false);
 });
 
-test('Multi-language ES/IT/PL decks integrity, tracks, diacritics & Wordle 5/6/7 pools', () => {
-  const text = fs.readFileSync(path.join(srcDir, 'data', 'multilangVocab.ts'), 'utf8');
-  const diaRe = /[ÁÉÍÓÚÜÑÀÈÌÒÙĄĆĘŁŃŚŹŻ]/u;
+test('ES/IT/PL combined decks reach >= 1500 unique words with Wordle 5/6/7 and articles', () => {
+  const baseText = fs.readFileSync(path.join(srcDir, 'data', 'multilangVocab.ts'), 'utf8');
+  const esExpText = fs.readFileSync(path.join(srcDir, 'data', 'vocab', 'esExpansion.ts'), 'utf8');
+  const itExpText = fs.readFileSync(path.join(srcDir, 'data', 'vocab', 'itExpansion.ts'), 'utf8');
+  const plExpText = fs.readFileSync(path.join(srcDir, 'data', 'vocab', 'plExpansion.ts'), 'utf8');
 
-  for (const [lang, varName] of [
-    ['es', 'ES_RAW'],
-    ['it', 'IT_RAW'],
-    ['pl', 'PL_RAW'],
+  const specs = [
+    ['es', parseRawDeckBlock(baseText, 'ES_RAW'), parseCompactExportBlock(esExpText, 'ES_EXPANSION_COMPACT')],
+    ['it', parseRawDeckBlock(baseText, 'IT_RAW'), parseCompactExportBlock(itExpText, 'IT_EXPANSION_COMPACT')],
+    ['pl', parseRawDeckBlock(baseText, 'PL_RAW'), parseCompactExportBlock(plExpText, 'PL_EXPANSION_COMPACT')],
+  ];
+
+  for (const [lang, baseEntries, expEntries] of specs) {
+    const stats = summarizeDeck([...baseEntries, ...expEntries]);
+    assert.ok(stats.unique >= 1500, `${lang} unique ${stats.unique} < 1500`);
+    assert.ok(stats.l5 >= 100, `${lang} 5-letter pool ${stats.l5} < 100`);
+    assert.ok(stats.l6 >= 100, `${lang} 6-letter pool ${stats.l6} < 100`);
+    assert.ok(stats.l7 >= 80, `${lang} 7-letter pool ${stats.l7} < 80`);
+    assert.ok(stats.articles >= 600, `${lang} articles ${stats.articles} < 600`);
+    assert.ok(stats.diacritics > 0, `${lang} missing diacritics`);
+  }
+});
+
+test('DE/FR/PT/CZ decks reach >= 420 unique words across 18 tracks with Wordle 5/6/7 and articles', () => {
+  const extraText = fs.readFileSync(path.join(srcDir, 'data', 'vocab', 'extraLangs.ts'), 'utf8');
+  for (const [lang, exportName] of [
+    ['de', 'DE_COMPACT'],
+    ['fr', 'FR_COMPACT'],
+    ['pt', 'PT_COMPACT'],
+    ['cz', 'CZ_COMPACT'],
   ]) {
-    const blockMatch = text.match(new RegExp(`const ${varName}: RawDeck = \\{([\\s\\S]*?)\\n\\};`));
-    assert.ok(blockMatch, `Missing ${varName}`);
-    const block = blockMatch[1];
-
-    for (const track of ALL_TRACKS) {
-      assert.match(block, new RegExp(`\\b${track}:\\s*\\[`), `${lang} missing track ${track}`);
-    }
-
-    const entries = [...block.matchAll(/\['([^']+)',\s*'([^']+)'(?:,\s*'([^']+)')?\]/g)];
-    const unique = new Set();
-    let diacriticCount = 0;
-
-    for (const m of entries) {
-      const term = m[1].toUpperCase().replace(/[^A-ZÁÉÍÓÚÜÑÀÈÌÒÙĄĆĘŁŃŚŹŻ]/gu, '');
-      assert.ok(term.length >= 2, `${lang} has truncated word: ${m[1]}`);
-      unique.add(term);
-      if (diaRe.test(term)) diacriticCount += 1;
-    }
-
-    const len5 = [...unique].filter((t) => t.length === 5).length;
-    const len6 = [...unique].filter((t) => t.length === 6).length;
-    const len7 = [...unique].filter((t) => t.length === 7).length;
-
-    assert.ok(unique.size >= 360, `${lang} unique words ${unique.size} < 360`);
-    assert.ok(len5 >= 70, `${lang} 5-letter Wordle pool ${len5} < 70`);
-    assert.ok(len6 >= 60, `${lang} 6-letter Wordle pool ${len6} < 60`);
-    assert.ok(len7 >= 40, `${lang} 7-letter Wordle pool ${len7} < 40`);
-    assert.ok(diacriticCount > 0, `${lang} must contain diacritics`);
+    const entries = parseCompactExportBlock(extraText, exportName);
+    const stats = summarizeDeck(entries);
+    assert.ok(stats.unique >= 420, `${lang} unique ${stats.unique} < 420`);
+    assert.ok(stats.l5 >= 50, `${lang} 5-letter pool ${stats.l5} < 50`);
+    assert.ok(stats.l6 >= 45, `${lang} 6-letter pool ${stats.l6} < 45`);
+    assert.ok(stats.l7 >= 35, `${lang} 7-letter pool ${stats.l7} < 35`);
+    assert.ok(stats.articles >= 200, `${lang} articles ${stats.articles} < 200`);
+    assert.ok(stats.diacritics > 0, `${lang} missing diacritics`);
   }
 });
 
@@ -85,7 +160,14 @@ test('English vocabulary remains >= 6000 entries combined', () => {
   assert.ok(total >= 6000, `Expected >= 6000 EN entries, got ${total} (base=${baseCount}, exp=${expCount})`);
 });
 
-test('Standalone HTML bundle has zero external URLs, zero TTS, and includes v3.0 features', () => {
+test('No external URLs or TTS inside src/** and standalone HTML includes v3.1 features', () => {
+  const files = walkFiles(srcDir).filter((f) => f.endsWith('.ts') || f.endsWith('.css'));
+  for (const file of files) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.equal(/https?:\/\//i.test(content), false, `External URL in ${path.relative(root, file)}`);
+    assert.equal(/speechSynthesis/i.test(content), false, `speechSynthesis in ${path.relative(root, file)}`);
+  }
+
   const htmlPath = path.join(root, 'public', 'standalone.html');
   assert.ok(fs.existsSync(htmlPath), 'public/standalone.html must exist');
   const html = fs.readFileSync(htmlPath, 'utf8');
@@ -93,7 +175,11 @@ test('Standalone HTML bundle has zero external URLs, zero TTS, and includes v3.0
   const htmlWithoutSvgNs = html.replace(/xmlns=['"]http:\/\/www\.w3\.org\/2000\/svg['"]/g, '');
   assert.equal(/https?:\/\//i.test(htmlWithoutSvgNs), false, 'standalone.html must not contain external http(s) URLs');
   assert.equal(/speechSynthesis/i.test(html), false, 'standalone.html must not contain speechSynthesis');
-  for (const needle of ['Іспанська', 'Італійська', 'Польська', 'Заморозка серії', 'Черга повторення']) {
+  for (const needle of [
+    'Іспанська', 'Італійська', 'Польська',
+    'Німецька', 'Французька', 'Португальська', 'Чеська',
+    'Заморозка серії', 'Черга повторення', 'Артиклі',
+  ]) {
     assert.ok(html.includes(needle), `standalone.html missing expected string: ${needle}`);
   }
 });

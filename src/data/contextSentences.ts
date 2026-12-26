@@ -842,6 +842,90 @@ const TRACK_TEMPLATES_PL: Record<VocabTrack, ContextPair> = {
   EXPERT: { en: 'Monografia bada głęboki sens ____.', ua: 'Монографія досліджує глибокий сенс «____».' },
 };
 
+const TRACK_TEMPLATES_DE: Record<VocabTrack, ContextPair> = {
+  A1: { en: 'Zu Hause benutzen wir das Wort ____ jeden Tag.', ua: 'Удома ми щодня вживаємо слово «____».' },
+  A2: { en: 'Beim Spaziergang durch Berlin sah ich ____.', ua: 'Під час прогулянки Берліном я побачив «____».' },
+  B1: { en: 'Diese Erfahrung zeigt die Bedeutung von ____.', ua: 'Цей досвід показує важливість «____».' },
+  B2: { en: 'Im Bericht wurde die Rolle von ____ geprüft.', ua: 'У звіті розглянули роль «____».' },
+  C1: { en: 'Der Aufsatz beschreibt den Begriff ____ genau.', ua: 'Есей точно описує поняття «____».' },
+  XMAS: { en: 'An Heiligabend glänzt das Haus voller ____.', ua: 'У Святвечір дім сяє атмосферою «____».' },
+  IT: { en: 'Das Team prüfte ____ vor der Freigabe.', ua: 'Команда перевірила «____» перед релізом.' },
+  TRAVEL: { en: 'Auf der Reise werden wir ____ nie vergessen.', ua: 'У подорожі ми назавжди запамʼятаємо «____».' },
+  SCIENCE: { en: 'Im Labor wurde ____ sorgfältig untersucht.', ua: 'У лабораторії ретельно дослідили «____».' },
+  BUSINESS: { en: 'In der Besprechung prüfte man ____.', ua: 'На нараді розглянули «____».' },
+  FOOD: { en: 'Der Koch wählte frisches ____ für das Gericht.', ua: 'Кухар обрав свіже «____» для страви.' },
+  NATURE: { en: 'Bei Sonnenaufgang sahen wir ____ im Tal.', ua: 'На світанку в долині ми побачили «____».' },
+  MEDICINE: { en: 'Die Ärztin erklärte die Rolle von ____.', ua: 'Лікарка пояснила значення «____».' },
+  ART: { en: 'Im Museum bewunderten alle Besucher ____.', ua: 'У музеї відвідувачі милувалися «____».' },
+  HISTORY: { en: 'Alte Chroniken erzählen von ____.', ua: 'Давні хроніки оповідають про «____».' },
+  EMOTIONS: { en: 'In jedem Satz des Briefes spürte man ____.', ua: 'У кожному рядку листа відчувалося «____».' },
+  SPORT: { en: 'Das Stadion feierte ____ lautstark.', ua: 'Стадіон гучно святкував «____».' },
+  EXPERT: { en: 'Die Studie beleuchtet die Nuance von ____.', ua: 'Дослідження розкриває відтінок «____».' },
+};
+
+const TRACK_TEMPLATES_FR: Record<VocabTrack, ContextPair> = {
+  A1: { en: 'À la maison, nous utilisons le mot ____ chaque jour.', ua: 'Удома ми щодня вживаємо слово «____».' },
+  A2: { en: 'En flânant à Paris, nous avons vu ____.', ua: 'Прогулюючись Парижем, ми побачили «____».' },
+  B1: { en: 'Cette expérience révèle la valeur de ____.', ua: 'Цей досвід розкриває цінність «____».' },
+  B2: { en: 'Le rapport analyse le rôle de ____.', ua: 'У звіті проаналізовано роль «____».' },
+  C1: { en: 'Cet essai précise la notion de ____.', ua: 'Цей есей уточнює поняття «____».' },
+  XMAS: { en: 'À Noël, la maison rayonne de ____.', ua: 'На Різдво дім наповнюється «____».' },
+  IT: { en: 'Lʼéquipe a vérifié ____ avant la sortie.', ua: 'Команда перевірила «____» перед релізом.' },
+  TRAVEL: { en: 'Pendant ce voyage, nous retiendrons ____.', ua: 'У цій подорожі ми запамʼятаємо «____».' },
+  SCIENCE: { en: 'Au laboratoire, on a mesuré ____ avec soin.', ua: 'У лабораторії уважно виміряли «____».' },
+  BUSINESS: { en: 'En réunion, lʼéquipe a revu ____.', ua: 'На зустрічі команда переглянула «____».' },
+  FOOD: { en: 'Le chef a préparé le plat avec ____.', ua: 'Шеф приготував страву з «____».' },
+  NATURE: { en: 'À lʼaube, nous admirions ____ au loin.', ua: 'На світанку ми милувалися «____» удалині.' },
+  MEDICINE: { en: 'Le médecin a expliqué le rôle de ____.', ua: 'Лікар пояснив значення «____».' },
+  ART: { en: 'Au musée, les visiteurs admiraient ____.', ua: 'У музеї відвідувачі милувалися «____».' },
+  HISTORY: { en: 'Les chroniques anciennes évoquent ____.', ua: 'Давні хроніки згадують про «____».' },
+  EMOTIONS: { en: 'Dans sa lettre, on ressentait ____.', ua: 'У його листі відчувалося справжнє «____».' },
+  SPORT: { en: 'Le stade a acclamé ____ avec ferveur.', ua: 'Стадіон палко вітав «____».' },
+  EXPERT: { en: 'La monographie explore le sens de ____.', ua: 'Монографія розкриває сенс «____».' },
+};
+
+const TRACK_TEMPLATES_PT: Record<VocabTrack, ContextPair> = {
+  A1: { en: 'Em casa usamos a palavra ____ todos os dias.', ua: 'Удома ми щодня вживаємо слово «____».' },
+  A2: { en: 'Num passeio por Lisboa vimos ____.', ua: 'На прогулянці Лісабоном ми побачили «____».' },
+  B1: { en: 'Esta vivência mostra o valor de ____.', ua: 'Цей досвід показує цінність «____».' },
+  B2: { en: 'No relatório analisaram o papel de ____.', ua: 'У звіті проаналізували роль «____».' },
+  C1: { en: 'O ensaio descreve com rigor ____.', ua: 'Есей точно описує поняття «____».' },
+  XMAS: { en: 'No Natal, o lar enche-se de ____.', ua: 'На Різдво дім сповнюється «____».' },
+  IT: { en: 'A equipa testou ____ antes de lançar.', ua: 'Команда перевірила «____» перед релізом.' },
+  TRAVEL: { en: 'Na viagem vamos recordar sempre ____.', ua: 'У подорожі ми назавжди запамʼятаємо «____».' },
+  SCIENCE: { en: 'No laboratório observaram ____ com atenção.', ua: 'У лабораторії уважно дослідили «____».' },
+  BUSINESS: { en: 'Na reunião a equipa reviu ____.', ua: 'На зустрічі команда переглянула «____».' },
+  FOOD: { en: 'O cozinheiro usou ____ nesta receita.', ua: 'Кухар використав «____» у цьому рецепті.' },
+  NATURE: { en: 'Ao amanhecer admirámos ____ no horizonte.', ua: 'На світанку ми милувалися «____» на горизонті.' },
+  MEDICINE: { en: 'O médico explicou a função de ____.', ua: 'Лікар пояснив функцію «____».' },
+  ART: { en: 'No museu todos admiraram ____.', ua: 'У музеї всі милувалися «____».' },
+  HISTORY: { en: 'As crónicas antigas contam sobre ____.', ua: 'Давні хроніки розповідають про «____».' },
+  EMOTIONS: { en: 'Na carta sentia-se grande ____.', ua: 'У листі відчувалося справжнє «____».' },
+  SPORT: { en: 'O estádio celebrou ____ com alegria.', ua: 'Стадіон радісно святкував «____».' },
+  EXPERT: { en: 'A obra aprofunda o sentido de ____.', ua: 'Праця розкриває глибину «____».' },
+};
+
+const TRACK_TEMPLATES_CZ: Record<VocabTrack, ContextPair> = {
+  A1: { en: 'Doma používáme slovo ____ každý den.', ua: 'Удома ми щодня вживаємо слово «____».' },
+  A2: { en: 'Při procházce Prahou jsem viděl ____.', ua: 'Під час прогулянки Прагою я побачив «____».' },
+  B1: { en: 'Tato zkušenost ukazuje hodnotu ____.', ua: 'Цей досвід показує цінність «____».' },
+  B2: { en: 'Ve zprávě rozebrali roli ____.', ua: 'У звіті розібрали роль «____».' },
+  C1: { en: 'Esej přesně popisuje pojem ____.', ua: 'Есей точно описує поняття «____».' },
+  XMAS: { en: 'O Vánocích domov naplní ____.', ua: 'На Різдво дім наповнить «____».' },
+  IT: { en: 'Tým prověřil ____ před vydáním.', ua: 'Команда перевірила «____» перед релізом.' },
+  TRAVEL: { en: 'Na cestě si navždy zapamatujeme ____.', ua: 'У подорожі ми назавжди запамʼятаємо «____».' },
+  SCIENCE: { en: 'V laboratoři pečlivě zkoumali ____.', ua: 'У лабораторії ретельно дослідили «____».' },
+  BUSINESS: { en: 'Na poradě tým probral ____.', ua: 'На нараді команда обговорила «____».' },
+  FOOD: { en: 'Kuchař připravil pokrm s ____.', ua: 'Кухар приготував страву з «____».' },
+  NATURE: { en: 'Za úsvitu jsme obdivovali ____ za kopcem.', ua: 'На світанку за пагорбом ми милувалися «____».' },
+  MEDICINE: { en: 'Lékař vysvětlil význam ____.', ua: 'Лікар пояснив значення «____».' },
+  ART: { en: 'Na výstavě hosté obdivovali ____.', ua: 'На виставці гості милувалися «____».' },
+  HISTORY: { en: 'Staré kroniky vyprávějí o ____.', ua: 'Старі хроніки розповідають про «____».' },
+  EMOTIONS: { en: 'V dopise bylo jasně cítit ____.', ua: 'У листі виразно відчувалося «____».' },
+  SPORT: { en: 'Diváci oslavovali ____ na stadionu.', ua: 'Глядачі святкували «____» на стадіоні.' },
+  EXPERT: { en: 'Studie zkoumá hluboký význam ____.', ua: 'Дослідження вивчає глибокий сенс «____».' },
+};
+
 const OVERRIDES_MULTILANG: Record<string, ContextPair> = {
   'es:SOL': { en: 'El ____ brilla sobre la plaza mayor.', ua: '«____» сяє над головною площею.' },
   'es:LUNA': { en: 'La ____ ilumina el camino en la noche.', ua: '«____» освітлює шлях уночі.' },
@@ -859,7 +943,29 @@ const OVERRIDES_MULTILANG: Record<string, ContextPair> = {
   'pl:KSIĄŻKA': { en: 'Ta ____ uczy wielu nowych słów.', ua: 'Ця «____» навчає багатьох нових слів.' },
   'pl:SŁOŃCE': { en: 'Wiosenne ____ ogrzewa cały ogród.', ua: 'Весняне «____» зігріває весь сад.' },
   'pl:CHLEB': { en: 'Świeży ____ pachnie w całej kuchni.', ua: 'Свіжий «____» пахне на всю кухню.' },
+  'de:HAUS': { en: 'Unser ____ steht neben einem alten Park.', ua: 'Наш «____» стоїть біля старого парку.' },
+  'de:SCHLÜSSEL': { en: 'Der goldene ____ öffnet das alte Tor.', ua: 'Золотий «____» відчиняє стару браму.' },
+  'de:BUCH': { en: 'Dieses ____ enthält viele neue Wörter.', ua: 'Ця «____» містить багато нових слів.' },
+  'fr:SOLEIL': { en: 'Le ____ brille au-dessus de la Seine.', ua: '«____» сяє над Сеною.' },
+  'fr:LIVRE': { en: 'Jʼouvre ce ____ à la première page.', ua: 'Я відкриваю цю «____» на першій сторінці.' },
+  'fr:CLÉ': { en: 'Sans la ____, la porte reste fermée.', ua: 'Без «____» двері залишаються зачиненими.' },
+  'pt:SOL': { en: 'O ____ aquece as ruas de Lisboa.', ua: '«____» зігріває вулиці Лісабона.' },
+  'pt:CHAVE': { en: 'Esta ____ abre o portão antigo.', ua: 'Цей «____» відчиняє стару браму.' },
+  'pt:LIVRO': { en: 'Este ____ ensina muitas palavras novas.', ua: 'Ця «____» навчає багатьох нових слів.' },
+  'cz:DŮM': { en: 'Náš ____ stojí blízko řeky a lesa.', ua: 'Наш «____» стоїть біля річки та лісу.' },
+  'cz:KLÍČ': { en: 'Zlatý ____ otevírá starou bránu.', ua: 'Золотий «____» відчиняє стару браму.' },
+  'cz:KNIHA': { en: 'Tato ____ učí mnoho nových slov.', ua: 'Ця «____» навчає багатьох нових слів.' },
 };
+
+const TRACK_TEMPLATES_BY_LANG = {
+  es: TRACK_TEMPLATES_ES,
+  it: TRACK_TEMPLATES_IT,
+  pl: TRACK_TEMPLATES_PL,
+  de: TRACK_TEMPLATES_DE,
+  fr: TRACK_TEMPLATES_FR,
+  pt: TRACK_TEMPLATES_PT,
+  cz: TRACK_TEMPLATES_CZ,
+} as const;
 
 export function getWordContextPair(word: VocabWord, masked: boolean): ContextPair {
   const w = word.en.toUpperCase();
@@ -886,7 +992,7 @@ export function getWordContextPair(word: VocabWord, masked: boolean): ContextPai
   } else {
     template = OVERRIDES_MULTILANG[`${lang}:${w}`];
     if (!template) {
-      const map = lang === 'es' ? TRACK_TEMPLATES_ES : lang === 'it' ? TRACK_TEMPLATES_IT : TRACK_TEMPLATES_PL;
+      const map = TRACK_TEMPLATES_BY_LANG[lang] ?? TRACK_TEMPLATES_ES;
       template = map[word.track] ?? map.A1;
     }
   }

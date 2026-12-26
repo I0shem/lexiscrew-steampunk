@@ -768,7 +768,7 @@ function renderMenu(): void {
       <button id="nav-trainer" class="hub-card">
         <span class="hub-card-icon">🎓</span>
         <strong>Тренажер & SRS</strong>
-        <span>Речення, тест, помилки${dueWords.length > 0 ? ` (${dueWords.length})` : ''}</span>
+        <span>Речення, тест, SRS, артиклі${dueWords.length > 0 ? ` (${dueWords.length})` : ''}</span>
       </button>
 
       <button id="nav-blitz" class="hub-card">
@@ -1419,9 +1419,11 @@ function renderGameHUD(snap: GameSnapshot): void {
   }
   elBufferRack.innerHTML = `<span class="buffer-label">Буфер ${snap.buffer.length}/${snap.maxBufferSlots}</span>${sockets.join('')}`;
 
-  const curWordId = snap.words[snap.activeWordIndex]?.word.id ?? null;
+  const activeHintWord = snap.words[snap.activeWordIndex]?.word;
+  const curWordId = activeHintWord?.id ?? null;
   if (snap.activeHintClue && dismissedHintWordId !== curWordId) {
-    elHintClueBanner.innerHTML = `<div><strong>💡 ${escapeHtml(snap.activeHintClue.wordUa)}</strong><div class="hint-clue-en">${langMeta.flag} ${escapeHtml(snap.activeHintClue.en)}</div><div class="hint-clue-ua">🇺🇦 ${escapeHtml(snap.activeHintClue.ua)}</div></div><button id="btn-dismiss-hint-clue" class="mech-tip-close" title="Сховати">✕</button>`;
+    const artBadge = activeHintWord?.article ? ` <span class="grammar-tag">${escapeHtml(activeHintWord.article)}</span>` : '';
+    elHintClueBanner.innerHTML = `<div><strong>💡 ${escapeHtml(snap.activeHintClue.wordUa)}${artBadge}</strong><div class="hint-clue-en">${langMeta.flag} ${escapeHtml(snap.activeHintClue.en)}</div><div class="hint-clue-ua">🇺🇦 ${escapeHtml(snap.activeHintClue.ua)}</div></div><button id="btn-dismiss-hint-clue" class="mech-tip-close" title="Сховати">✕</button>`;
     elHintClueBanner.classList.remove('hidden');
     elMechTip.classList.add('hidden');
     document.getElementById('btn-dismiss-hint-clue')!.onclick = () => {

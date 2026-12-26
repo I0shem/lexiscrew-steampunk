@@ -1,4 +1,8 @@
 import { ALL_TRACKS, type TargetLang, type VocabTrack, type VocabWord } from './types';
+import { ES_EXPANSION_COMPACT } from './vocab/esExpansion';
+import { IT_EXPANSION_COMPACT } from './vocab/itExpansion';
+import { PL_EXPANSION_COMPACT } from './vocab/plExpansion';
+import { CZ_COMPACT, DE_COMPACT, FR_COMPACT, PT_COMPACT } from './vocab/extraLangs';
 
 type RawEntry = readonly [term: string, ua: string, article?: string];
 type RawDeck = Record<VocabTrack, readonly RawEntry[]>;
@@ -1324,16 +1328,47 @@ const PL_RAW: RawDeck = {
   ],
 };
 
-function buildLangVocab(lang: Exclude<TargetLang, 'en'>, raw: RawDeck): Record<VocabTrack, VocabWord[]> {
+const TERM_CLEAN_RE = /[^A-ZÁÀÂÃÄĄĆČĎÉÈÊËĘĚÍÌÎÏŁŃŇÓÒÔÕÖŘŚŠŤÚÙÛÜŮÝŹŻŽÑÇ]/gu;
+
+function parseCompactEntries(compactStr: string | undefined): RawEntry[] {
+  if (!compactStr) return [];
+  const entries: RawEntry[] = [];
+  for (const chunk of compactStr.split(';')) {
+    const trimmed = chunk.trim();
+    if (!trimmed) continue;
+    const parts = trimmed.split('=');
+    if (parts.length < 2) continue;
+    const term = parts[0].trim();
+    const ua = parts[1].trim();
+    const article = parts[2]?.trim() || undefined;
+    if (term && ua) {
+      entries.push([term, ua, article]);
+    }
+  }
+  return entries;
+}
+
+function buildLangVocab(
+  lang: Exclude<TargetLang, 'en'>,
+  baseRaw?: RawDeck,
+  compactExpansion?: Record<VocabTrack, string>,
+): Record<VocabTrack, VocabWord[]> {
   const out = {} as Record<VocabTrack, VocabWord[]>;
   for (const track of ALL_TRACKS) {
-    const seen = new Set<string>();
-    const list: VocabWord[] = [];
-    for (const [termRaw, ua, article] of raw[track]) {
-      const term = termRaw.toUpperCase().replace(/[^A-ZÁÉÍÓÚÜÑÀÈÌÒÙĄĆĘŁŃŚŹŻ]/gu, '');
-      if (term.length < 2 || seen.has(term)) continue;
-      seen.add(term);
-      list.push({
+    const byTerm = new Map<string, VocabWord>();
+    const combined: RawEntry[] = [
+      ...(baseRaw ? baseRaw[track] : []),
+      ...parseCompactEntries(compactExpansion?.[track]),
+    ];
+    for (const [termRaw, ua, article] of combined) {
+      const term = termRaw.toUpperCase().replace(TERM_CLEAN_RE, '');
+      if (term.length < 2) continue;
+      const existing = byTerm.get(term);
+      if (existing) {
+        if (!existing.article && article) existing.article = article;
+        continue;
+      }
+      byTerm.set(term, {
         id: `${lang}:${track}:${term}`,
         en: term,
         ua,
@@ -1342,15 +1377,19 @@ function buildLangVocab(lang: Exclude<TargetLang, 'en'>, raw: RawDeck): Record<V
         article,
       });
     }
-    out[track] = list;
+    out[track] = [...byTerm.values()];
   }
   return out;
 }
 
 export const MULTILANG_VOCAB: Record<Exclude<TargetLang, 'en'>, Record<VocabTrack, VocabWord[]>> = {
-  es: buildLangVocab('es', ES_RAW),
-  it: buildLangVocab('it', IT_RAW),
-  pl: buildLangVocab('pl', PL_RAW),
+  es: buildLangVocab('es', ES_RAW, ES_EXPANSION_COMPACT),
+  it: buildLangVocab('it', IT_RAW, IT_EXPANSION_COMPACT),
+  pl: buildLangVocab('pl', PL_RAW, PL_EXPANSION_COMPACT),
+  de: buildLangVocab('de', undefined, DE_COMPACT),
+  fr: buildLangVocab('fr', undefined, FR_COMPACT),
+  pt: buildLangVocab('pt', undefined, PT_COMPACT),
+  cz: buildLangVocab('cz', undefined, CZ_COMPACT),
 };
 
 export const MULTILANG_STARTER_WORDS: Record<TargetLang, VocabWord[]> = {
@@ -1377,5 +1416,29 @@ export const MULTILANG_STARTER_WORDS: Record<TargetLang, VocabWord[]> = {
     { id: 'pl:A1:WODA', en: 'WODA', ua: 'Вода', track: 'A1', lang: 'pl', article: 'ż.' },
     { id: 'pl:A1:CHLEB', en: 'CHLEB', ua: 'Хліб', track: 'A1', lang: 'pl', article: 'm.' },
     { id: 'pl:A2:KLUCZ', en: 'KLUCZ', ua: 'Ключ', track: 'A2', lang: 'pl', article: 'm.' },
+  ],
+  de: [
+    { id: 'de:A1:HAUS', en: 'HAUS', ua: 'Дім', track: 'A1', lang: 'de', article: 'das' },
+    { id: 'de:A1:BROT', en: 'BROT', ua: 'Хліб', track: 'A1', lang: 'de', article: 'das' },
+    { id: 'de:A1:SONNE', en: 'SONNE', ua: 'Сонце', track: 'A1', lang: 'de', article: 'die' },
+    { id: 'de:A2:SCHLÜSSEL', en: 'SCHLÜSSEL', ua: 'Ключ', track: 'A2', lang: 'de', article: 'der' },
+  ],
+  fr: [
+    { id: 'fr:A1:MAISON', en: 'MAISON', ua: 'Дім', track: 'A1', lang: 'fr', article: 'la' },
+    { id: 'fr:A1:PAIN', en: 'PAIN', ua: 'Хліб', track: 'A1', lang: 'fr', article: 'le' },
+    { id: 'fr:A1:SOLEIL', en: 'SOLEIL', ua: 'Сонце', track: 'A1', lang: 'fr', article: 'le' },
+    { id: 'fr:A2:CLÉ', en: 'CLÉ', ua: 'Ключ', track: 'A2', lang: 'fr', article: 'la' },
+  ],
+  pt: [
+    { id: 'pt:A1:SOL', en: 'SOL', ua: 'Сонце', track: 'A1', lang: 'pt', article: 'o' },
+    { id: 'pt:A1:CASA', en: 'CASA', ua: 'Дім', track: 'A1', lang: 'pt', article: 'a' },
+    { id: 'pt:A1:LIVRO', en: 'LIVRO', ua: 'Книга', track: 'A1', lang: 'pt', article: 'o' },
+    { id: 'pt:A2:CHAVE', en: 'CHAVE', ua: 'Ключ', track: 'A2', lang: 'pt', article: 'a' },
+  ],
+  cz: [
+    { id: 'cz:A1:DŮM', en: 'DŮM', ua: 'Дім', track: 'A1', lang: 'cz', article: 'm.' },
+    { id: 'cz:A1:VODA', en: 'VODA', ua: 'Вода', track: 'A1', lang: 'cz', article: 'ž.' },
+    { id: 'cz:A1:KNIHA', en: 'KNIHA', ua: 'Книга', track: 'A1', lang: 'cz', article: 'ž.' },
+    { id: 'cz:A2:KLÍČ', en: 'KLÍČ', ua: 'Ключ', track: 'A2', lang: 'cz', article: 'm.' },
   ],
 };

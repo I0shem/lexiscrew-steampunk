@@ -2344,3 +2344,52 @@ input {
   color: #ffd35c;
   text-shadow: 0 0 12px rgba(255, 200, 62, 0.65);
 }
+
+.wordle-kb-row.diacritic-row .w-key {
+  flex: 1;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 11px;
+}
+
+.trainer-tabs-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.trainer-tabs-4 .tab-btn {
+  font-size: 10.5px;
+  padding: 7px 3px;
+  white-space: nowrap;
+}
+
+.article-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.article-choices-grid.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.article-choice-btn {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  padding: 13px 6px;
+}
+
+.grammar-tip-box {
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 160, 52, 0.55);
+  background: rgba(212, 160, 52, 0.14);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+:root[data-theme='light'] .grammar-tip-box {
+  background: rgba(224, 166, 48, 0.18);
+  color: #4f2f03;
+}
+
