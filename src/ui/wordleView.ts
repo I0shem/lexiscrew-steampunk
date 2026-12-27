@@ -1,4 +1,4 @@
-import { getWordContextPair } from '../data/contextSentences';
+import { fillContextPair, getWordContextPair, type ContextPair } from '../data/contextSentences';
 import { getLocalDateKey, isExpertUnlocked } from '../data/progression';
 import { recordQuestEvent } from '../data/quests';
 import { recordLearningActivity } from '../data/retention';
@@ -45,6 +45,8 @@ export interface WordleState {
   message: string;
   shakeRow: boolean;
   shareFeedback: string;
+  recentTemplateIds: string[];
+  cachedContext: ContextPair;
 }
 
 const MAX_ATTEMPTS = 6;
@@ -113,6 +115,7 @@ export function createWordleState(
   length: WordleLength = 5,
   track: 'ALL' | VocabTrack = 'ALL',
   isDaily = false,
+  prevRecentIds: string[] = [],
 ): WordleState {
   const lang = save.lang;
   const pool = getWordlePool(length, track, lang);
@@ -128,6 +131,10 @@ export function createWordleState(
     const pickPool = unseen.length >= 12 ? unseen : pool;
     target = pickPool[Math.floor(rng() * pickPool.length)];
   }
+  const cachedContext = getWordContextPair(target, true, { excludeTemplateIds: new Set(prevRecentIds) });
+  const recentTemplateIds = cachedContext.templateId
+    ? [...prevRecentIds, cachedContext.templateId].slice(-8)
+    : [...prevRecentIds];
   return {
     lang,
     length,
@@ -146,6 +153,8 @@ export function createWordleState(
     message: '',
     shakeRow: false,
     shareFeedback: '',
+    recentTemplateIds,
+    cachedContext,
   };
 }
 
@@ -350,8 +359,8 @@ export function renderWordleScreen(
   }
 
   const canFreeTranslate = state.guesses.length >= 2 || state.status !== 'playing';
-  const ctxPair = getWordContextPair(state.target, state.status === 'playing');
-  const fullCtx = getWordContextPair(state.target, false);
+  const fullCtx = fillContextPair(state.cachedContext, state.target);
+  const ctxPair = state.status === 'playing' ? state.cachedContext : fullCtx;
   const todayDone = save.lastWordleDailyDate === getLocalDateKey();
   const revealedChar = state.revealedLetterIndex !== null ? state.target.en[state.revealedLetterIndex] : null;
   const maxGridWidth = state.length === 7 ? '366px' : state.length === 6 ? '348px' : '296px';
@@ -361,7 +370,7 @@ export function renderWordleScreen(
     <div class="screen-header">
       <button id="btn-wordle-back" class="icon-btn" title="До меню">${ICONS.back}</button>
       <h1 class="screen-title">СловоДрук ${langMeta.flag}</h1>
-      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <span class="gear-badge ruby-badge">${ICONS.ruby}<span>${save.gears}</span></span>
     </div>
 
     <div class="wordle-toolbar">
@@ -378,8 +387,8 @@ export function renderWordleScreen(
 
     <div class="wordle-hints-bar">
       <button id="w-hint-ctx" class="hint-btn-mini">📖 Контекст (безкошт.)</button>
-      <button id="w-hint-letter" class="hint-btn-mini">${state.revealedLetterIndex !== null ? `✓ #${state.revealedLetterIndex + 1} «${revealedChar}»` : save.hints > 0 ? `💡 Літера (1 підк.)` : `💡 Літера (${WORDLE_LETTER_HINT_COST} ⚙)`}</button>
-      <button id="w-hint-ua" class="hint-btn-mini">${state.translationShown ? '✓ Переклад відкрито' : canFreeTranslate ? '🇺🇦 Переклад (безкошт.)' : '🇺🇦 Переклад (10 ⚙)'}</button>
+      <button id="w-hint-letter" class="hint-btn-mini">${state.revealedLetterIndex !== null ? `✓ #${state.revealedLetterIndex + 1} «${revealedChar}»` : save.hints > 0 ? `💡 Літера (1 підк.)` : `💡 Літера (${WORDLE_LETTER_HINT_COST} 💎)`}</button>
+      <button id="w-hint-ua" class="hint-btn-mini">${state.translationShown ? '✓ Переклад відкрито' : canFreeTranslate ? '🇺🇦 Переклад (безкошт.)' : '🇺🇦 Переклад (10 💎)'}</button>
       <span class="wordle-streak">🔥 ${save.wordleStreak}</span>
     </div>
 
@@ -400,7 +409,7 @@ export function renderWordleScreen(
 
     ${state.status !== 'playing' ? `
       <div class="brass-panel wordle-result ${state.status === 'won' ? 'won' : 'lost'}">
-        <strong>${state.status === 'won' ? `✦ Відгадано! +${state.rewardGears} ⚙ · +20 XP ✦` : 'Спроби вичерпано · +8 XP'}</strong>
+        <strong>${state.status === 'won' ? `✦ Відгадано! +${state.rewardGears} 💎 · +20 XP ✦` : 'Спроби вичерпано · +8 XP'}</strong>
         <div class="wordle-answer">${formatWordWithArticle(state.target)} — <span>${state.target.ua}</span> <small>(${TRACK_META[state.target.track].label})</small></div>
         <div class="dict-context">${langMeta.flag} ${fullCtx.en}</div>
         <div class="dict-context-ua">🇺🇦 ${fullCtx.ua}</div>
@@ -450,7 +459,7 @@ export function renderWordleScreen(
     if (save.hints > 0) save.hints -= 1;
     else if (save.gears >= WORDLE_LETTER_HINT_COST) save.gears -= WORDLE_LETTER_HINT_COST;
     else {
-      state.message = `Потрібно ${WORDLE_LETTER_HINT_COST} ⚙ або 1 підказка.`;
+      state.message = `Потрібно ${WORDLE_LETTER_HINT_COST} 💎 або 1 підказка.`;
       sfx.playBlocked();
       callbacks.onRerender();
       return;
@@ -475,7 +484,7 @@ export function renderWordleScreen(
     if (state.translationShown) return;
     if (!canFreeTranslate) {
       if (save.gears < 10) {
-        state.message = 'Потрібно 10 ⚙ для раннього перекладу (безкошт. з 3-ї спроби).';
+        state.message = 'Потрібно 10 💎 для раннього перекладу (безкошт. з 3-ї спроби).';
         sfx.playBlocked();
         callbacks.onRerender();
         return;

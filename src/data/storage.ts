@@ -170,6 +170,10 @@ export function createDefaultSave(): SaveState {
     reminderEnabled: false,
     reminderTime: '19:30',
     lastReminderDate: null,
+    lostStreakValue: 0,
+    lostStreakAt: null,
+    relaxedMode: false,
+    tiltGravity: false,
   };
 }
 
@@ -268,6 +272,25 @@ function sanitizeDictionary(raw: unknown, defaultLang: TargetLang): Record<strin
   return out;
 }
 
+function sanitizeLevelsMap(raw: unknown): Record<number, { completed: boolean; bestStars: number; timesPlayed: number; bestTimeSec?: number }> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<number, { completed: boolean; bestStars: number; timesPlayed: number; bestTimeSec?: number }> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, Record<string, unknown>>)) {
+    const id = Number(k);
+    if (!Number.isFinite(id) || !v || typeof v !== 'object') continue;
+    const bt = typeof v.bestTimeSec === 'number' && Number.isFinite(v.bestTimeSec) && v.bestTimeSec > 0
+      ? Math.max(1, Math.round(v.bestTimeSec))
+      : undefined;
+    out[id] = {
+      completed: v.completed === true,
+      bestStars: Math.floor(clampNum(v.bestStars, 0, 0, 3)),
+      timesPlayed: Math.floor(clampNum(v.timesPlayed, 0)),
+      ...(bt !== undefined ? { bestTimeSec: bt } : {}),
+    };
+  }
+  return out;
+}
+
 function sanitizeLangProfile(raw: unknown, lang: TargetLang): LangProfileState {
   const fb = createDefaultLangProfile(lang);
   if (!raw || typeof raw !== 'object') return fb;
@@ -275,9 +298,9 @@ function sanitizeLangProfile(raw: unknown, lang: TargetLang): LangProfileState {
   const mappedTrack = p.track === 'A2_B1' ? 'B1' : p.track;
   return {
     track: isValidTrack(mappedTrack) ? mappedTrack : fb.track,
-    levels: p.levels && typeof p.levels === 'object' ? p.levels : {},
+    levels: sanitizeLevelsMap(p.levels),
     highestUnlockedLevel: Math.max(1, Math.floor(clampNum(p.highestUnlockedLevel, 1))),
-    expertLevels: p.expertLevels && typeof p.expertLevels === 'object' ? p.expertLevels : {},
+    expertLevels: sanitizeLevelsMap(p.expertLevels),
     highestExpertLevel: Math.max(1, Math.floor(clampNum(p.highestExpertLevel, 1))),
     dictionary: sanitizeDictionary(p.dictionary, lang),
     wordleWins: Math.floor(clampNum(p.wordleWins, 0)),
@@ -436,6 +459,10 @@ export function loadSave(): SaveState {
       reminderEnabled: p.reminderEnabled === true,
       reminderTime: isValidReminderTime(p.reminderTime) ? p.reminderTime : fb.reminderTime,
       lastReminderDate: typeof p.lastReminderDate === 'string' ? p.lastReminderDate : null,
+      lostStreakValue: Math.floor(clampNum(p.lostStreakValue, 0)),
+      lostStreakAt: typeof p.lostStreakAt === 'number' && Number.isFinite(p.lostStreakAt) && p.lostStreakAt > 0 ? p.lostStreakAt : null,
+      relaxedMode: p.relaxedMode === true,
+      tiltGravity: p.tiltGravity === true,
     };
     if (loaded.dailyXpDate && loaded.dailyXp > 0 && !loaded.xpHistory[loaded.dailyXpDate]) {
       loaded.xpHistory[loaded.dailyXpDate] = loaded.dailyXp;
@@ -536,30 +563,50 @@ export function addBoosterCharge(save: SaveState, booster: BoosterType, amount: 
   persistSave(save);
 }
 
-export function markLevelCleared(save: SaveState, levelId: number, stars: number): void {
+export function markLevelCleared(save: SaveState, levelId: number, stars: number, elapsedSec?: number): boolean {
   const prev = save.levels[levelId];
+  const safeSec = typeof elapsedSec === 'number' && Number.isFinite(elapsedSec) && elapsedSec > 0 ? Math.max(1, Math.round(elapsedSec)) : undefined;
+  const isNewBestTime = safeSec !== undefined && (prev?.bestTimeSec === undefined || safeSec < prev.bestTimeSec);
+  const bestTimeSec =
+    safeSec !== undefined
+      ? prev?.bestTimeSec !== undefined
+        ? Math.min(prev.bestTimeSec, safeSec)
+        : safeSec
+      : prev?.bestTimeSec;
   save.levels[levelId] = {
     completed: true,
     bestStars: Math.max(prev?.bestStars ?? 0, stars),
     timesPlayed: (prev?.timesPlayed ?? 0) + 1,
+    ...(bestTimeSec !== undefined ? { bestTimeSec } : {}),
   };
   if (levelId >= save.highestUnlockedLevel) {
     save.highestUnlockedLevel = levelId + 1;
   }
   persistSave(save);
+  return isNewBestTime;
 }
 
-export function markExpertLevelCleared(save: SaveState, expertId: number, stars: number): void {
+export function markExpertLevelCleared(save: SaveState, expertId: number, stars: number, elapsedSec?: number): boolean {
   const prev = save.expertLevels[expertId];
+  const safeSec = typeof elapsedSec === 'number' && Number.isFinite(elapsedSec) && elapsedSec > 0 ? Math.max(1, Math.round(elapsedSec)) : undefined;
+  const isNewBestTime = safeSec !== undefined && (prev?.bestTimeSec === undefined || safeSec < prev.bestTimeSec);
+  const bestTimeSec =
+    safeSec !== undefined
+      ? prev?.bestTimeSec !== undefined
+        ? Math.min(prev.bestTimeSec, safeSec)
+        : safeSec
+      : prev?.bestTimeSec;
   save.expertLevels[expertId] = {
     completed: true,
     bestStars: Math.max(prev?.bestStars ?? 0, stars),
     timesPlayed: (prev?.timesPlayed ?? 0) + 1,
+    ...(bestTimeSec !== undefined ? { bestTimeSec } : {}),
   };
   if (expertId >= save.highestExpertLevel) {
     save.highestExpertLevel = expertId + 1;
   }
   persistSave(save);
+  return isNewBestTime;
 }
 
 export function markDailyDateCompleted(save: SaveState, dateKey: string): boolean {

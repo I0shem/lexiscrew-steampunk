@@ -84,7 +84,7 @@ export const CHAPTERS: ChapterDef[] = [
   {
     id: 3,
     theme: 'foundry',
-    emoji: '⚙️',
+    emoji: '🔩',
     title: 'Бурштинова Друкарня',
     shortTitle: 'Гл. 3',
     lore: 'Гаряча мідь, броньовані гайки ×2 і подвійні ланцюги',
@@ -231,18 +231,18 @@ export interface AdventDoorDef {
 }
 
 export const ADVENT_DOORS: AdventDoorDef[] = [
-  { day: 1, label: '+60 ⚙', gears: 60 },
+  { day: 1, label: '+60 💎', gears: 60 },
   { day: 2, label: '+2 💡', hints: 2 },
   { day: 3, label: '+1 Магніт', booster: 'magnet' },
-  { day: 4, label: '+75 ⚙', gears: 75 },
+  { day: 4, label: '+75 💎', gears: 75 },
   { day: 5, label: '+1 Молоток', booster: 'hammer' },
   { day: 6, label: 'Скін Карамель', plateSkin: 'candy' },
   { day: 7, label: '+1 Дриль', booster: 'drill' },
-  { day: 8, label: '+100 ⚙', gears: 100 },
+  { day: 8, label: '+100 💎', gears: 100 },
   { day: 9, label: '+2 💡', hints: 2 },
   { day: 10, label: '+1 Лупа', booster: 'magnifier' },
-  { day: 11, label: '+120 ⚙', gears: 120 },
-  { day: 12, label: '+150 ⚙ + 💡', gears: 150, hints: 1 },
+  { day: 11, label: '+120 💎', gears: 120 },
+  { day: 12, label: '+150 💎 + 💡', gears: 150, hints: 1 },
 ];
 
 export function getLocalDateKey(d = new Date()): string {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexiscrew-pwa-v3.5.0';
+const CACHE_NAME = 'lexiscrew-pwa-v3.6.0';
 const PRECACHE_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {

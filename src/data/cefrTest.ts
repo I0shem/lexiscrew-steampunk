@@ -1,4 +1,4 @@
-import { getWordContextPair } from './contextSentences';
+import { getWordContextPair, hasCuratedContext } from './contextSentences';
 import { getVocabularyForLang, getQuizOptions, shuffleInPlace } from './vocabulary';
 import {
   ALL_CEFR_LEVELS,
@@ -103,10 +103,17 @@ export function createCefrSession(lang: TargetLang): CefrSession {
   const questions: CefrQuestion[] = [];
   let qIdx = 0;
 
+  const usedTemplateIds = new Set<string>();
+
   for (const level of ALL_CEFR_LEVELS) {
     const pool = [...(byTrack[level] ?? [])];
     shuffleInPlace(pool, rng);
-    const chosen = pool.slice(0, 2);
+    const chosen: VocabWord[] = [];
+    const first = pool[0];
+    if (first) chosen.push(first);
+    const secondCurated = pool.slice(1).find((w) => hasCuratedContext(w));
+    const second = secondCurated ?? pool[1];
+    if (second) chosen.push(second);
     const targetPool = pool.length >= 6 ? pool : allWords;
 
     for (let j = 0; j < chosen.length; j++) {
@@ -127,7 +134,8 @@ export function createCefrSession(lang: TargetLang): CefrSession {
           weight,
         });
       } else {
-        const ctx = getWordContextPair(word, true);
+        const ctx = getWordContextPair(word, true, { excludeTemplateIds: usedTemplateIds });
+        if (ctx.templateId) usedTemplateIds.add(ctx.templateId);
         const targetOpts = makeTargetOptions(word, targetPool, rng);
         questions.push({
           index: qIdx,

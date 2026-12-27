@@ -5,6 +5,10 @@ import {
   DAILY_GOAL_REWARD_GEARS,
   STREAK_FREEZE_COST,
   STREAK_FREEZE_MAX,
+  STREAK_REPAIR_BASE_COST,
+  STREAK_REPAIR_MAX_COST,
+  STREAK_REPAIR_PER_DAY,
+  STREAK_REPAIR_WINDOW_MS,
   type SaveState,
 } from './types';
 
@@ -43,6 +47,13 @@ export function checkAndApplyStreakFreeze(
     changed = true;
   }
 
+  const nowMs = Date.now();
+  if (save.lostStreakAt !== null && nowMs - save.lostStreakAt > STREAK_REPAIR_WINDOW_MS) {
+    save.lostStreakValue = 0;
+    save.lostStreakAt = null;
+    changed = true;
+  }
+
   const lastKey = save.lastActivityDate ?? save.lastDailyCompletedDate;
   if (!lastKey || save.dailyStreak <= 0) {
     if (changed) persistSave(save);
@@ -68,6 +79,10 @@ export function checkAndApplyStreakFreeze(
     return { frozeCount: missedDays, streakLost: false };
   }
 
+  if (save.dailyStreak >= 2) {
+    save.lostStreakValue = save.dailyStreak;
+    save.lostStreakAt = nowMs;
+  }
   save.dailyStreak = 0;
   persistSave(save);
   return { frozeCount: 0, streakLost: true };
@@ -132,6 +147,77 @@ export function recordLearningActivity(
   return { xpAdded: safeXp, streakIncremented, goalJustCompleted };
 }
 
+export function getStreakRepairCost(lostDays: number): number {
+  return Math.min(
+    STREAK_REPAIR_MAX_COST,
+    STREAK_REPAIR_BASE_COST + Math.max(0, Math.floor(lostDays)) * STREAK_REPAIR_PER_DAY,
+  );
+}
+
+export function canRepairStreak(
+  save: SaveState,
+  now = Date.now(),
+): { available: boolean; lostValue: number; cost: number; hoursLeft: number } {
+  if (
+    save.dailyStreak !== 0 ||
+    save.lostStreakValue < 2 ||
+    save.lostStreakAt === null ||
+    now - save.lostStreakAt >= STREAK_REPAIR_WINDOW_MS
+  ) {
+    return { available: false, lostValue: 0, cost: 0, hoursLeft: 0 };
+  }
+  const hoursLeft = Math.max(
+    1,
+    Math.ceil((STREAK_REPAIR_WINDOW_MS - (now - save.lostStreakAt)) / 3_600_000),
+  );
+  return {
+    available: true,
+    lostValue: save.lostStreakValue,
+    cost: getStreakRepairCost(save.lostStreakValue),
+    hoursLeft,
+  };
+}
+
+export function repairStreak(
+  save: SaveState,
+  todayKey = getLocalDateKey(),
+  now = Date.now(),
+): { ok: boolean; message: string } {
+  const info = canRepairStreak(save, now);
+  if (!info.available) {
+    return {
+      ok: false,
+      message: 'Час для відновлення серії вичерпано або серія активна.',
+    };
+  }
+  if (save.gears < info.cost) {
+    return {
+      ok: false,
+      message: `Потрібно ${info.cost} 💎 для відновлення серії.`,
+    };
+  }
+  save.gears -= info.cost;
+  save.dailyStreak = info.lostValue;
+  if (save.dailyStreak > save.bestDailyStreak) {
+    save.bestDailyStreak = save.dailyStreak;
+  }
+  if (getTodayXp(save, todayKey) > 0) {
+    save.lastActivityDate = todayKey;
+  } else {
+    const [y, mo, d] = todayKey.split('-').map(Number);
+    const yest = new Date(y, mo - 1, d);
+    yest.setDate(yest.getDate() - 1);
+    save.lastActivityDate = getLocalDateKey(yest);
+  }
+  save.lostStreakValue = 0;
+  save.lostStreakAt = null;
+  persistSave(save);
+  return {
+    ok: true,
+    message: `Серію ${info.lostValue} дн. відновлено!`,
+  };
+}
+
 export function buyStreakFreeze(save: SaveState): { ok: boolean; message: string } {
   if (save.streakFreezes >= STREAK_FREEZE_MAX) {
     return {
@@ -142,7 +228,7 @@ export function buyStreakFreeze(save: SaveState): { ok: boolean; message: string
   if (save.gears < STREAK_FREEZE_COST) {
     return {
       ok: false,
-      message: `Потрібно ${STREAK_FREEZE_COST} ⚙ для заморозки серії.`,
+      message: `Потрібно ${STREAK_FREEZE_COST} 💎 для заморозки серії.`,
     };
   }
   save.gears -= STREAK_FREEZE_COST;
@@ -155,11 +241,14 @@ export function buyStreakFreeze(save: SaveState): { ok: boolean; message: string
 }
 
 export function computeLevelStars(
-  stats: { usedRescue: boolean; orderPenaltyTotal: number },
+  stats: { usedRescue: boolean; orderPenaltyTotal: number; elapsedSec?: number },
   quizCorrect: number,
   quizTotal: number,
+  speedParSec?: number,
 ): 1 | 2 | 3 {
-  if (quizTotal > 0 && quizCorrect === quizTotal && !stats.usedRescue && stats.orderPenaltyTotal <= 30) {
+  const fastClear =
+    speedParSec !== undefined && (stats.elapsedSec ?? Infinity) <= speedParSec && stats.orderPenaltyTotal <= 45;
+  if (quizTotal > 0 && quizCorrect === quizTotal && !stats.usedRescue && (stats.orderPenaltyTotal <= 30 || fastClear)) {
     return 3;
   }
   if ((quizTotal > 0 && quizCorrect / quizTotal >= 0.66) || !stats.usedRescue) {

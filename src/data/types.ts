@@ -156,6 +156,8 @@ export type PlateSkinId = 'default' | 'stained' | 'candy' | 'copper' | 'crystal'
 
 export type KeySkinId = 'ivory' | 'obsidian' | 'royal_gold' | 'festive' | 'celestial' | 'diamond';
 
+export type WordPos = 'n' | 'n_pl' | 'v' | 'adj' | 'adv';
+
 export interface VocabWord {
   id: string;
   en: string;
@@ -163,6 +165,8 @@ export interface VocabWord {
   track: VocabTrack;
   lang?: TargetLang;
   article?: string;
+  difficulty?: 1 | 2 | 3 | 4 | 5;
+  pos?: WordPos;
 }
 
 export interface WordSlot {
@@ -285,6 +289,7 @@ export interface LevelProgress {
   completed: boolean;
   bestStars: number;
   timesPlayed: number;
+  bestTimeSec?: number;
 }
 
 export interface BossRecord {
@@ -389,6 +394,11 @@ export interface SaveState {
   reminderEnabled: boolean;
   reminderTime: ReminderTimeSlot;
   lastReminderDate: string | null;
+  // v3.6.0 QOL: streak repair, relaxed timer mode & tilt physics
+  lostStreakValue: number;
+  lostStreakAt: number | null;
+  relaxedMode: boolean;
+  tiltGravity: boolean;
 }
 
 export const BOARD_WIDTH = 360;
@@ -396,6 +406,11 @@ export const BOARD_HEIGHT = 460;
 
 export const HINT_COST = 25;
 export const WORD_COMPLETE_BONUS = 10;
+
+export const STREAK_REPAIR_WINDOW_MS = 48 * 60 * 60 * 1000;
+export const STREAK_REPAIR_BASE_COST = 150;
+export const STREAK_REPAIR_PER_DAY = 10;
+export const STREAK_REPAIR_MAX_COST = 400;
 
 export const SCORE_ORDER_BASE = 15;
 export const SCORE_ORDER_STEP = 5;

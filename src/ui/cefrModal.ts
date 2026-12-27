@@ -52,7 +52,7 @@ export function renderCefrModal(
               <span>✅ ${session.correctCount}/${session.questions.length} відповідей</span>
               <span>📊 ${session.resultScorePct}% зважений бал</span>
               <span>⚡ +${CEFR_COMPLETION_XP} XP</span>
-              ${session.bonusAwardedGears > 0 ? `<span>🎁 +${session.bonusAwardedGears} ⚙ (калібрування)</span>` : ''}
+              ${session.bonusAwardedGears > 0 ? `<span>🎁 +${session.bonusAwardedGears} 💎 (калібрування)</span>` : ''}
             </div>
           </div>
           <div class="brass-panel" style="padding:10px 12px;margin-top:10px;border-color:var(--brass-bright);">

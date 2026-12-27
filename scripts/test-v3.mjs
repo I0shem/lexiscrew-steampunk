@@ -235,7 +235,7 @@ test('v3.5.0 quests, chests, CEFR placement test, weekly report & reminders', ()
   }
 
   const swText = fs.readFileSync(path.join(root, 'public', 'sw.js'), 'utf8');
-  assert.ok(swText.includes('lexiscrew-pwa-v3.5.0'), 'sw.js missing v3.5.0 cache name');
+  assert.match(swText, /lexiscrew-pwa-v3\.[56]\.0/, 'sw.js missing v3.5/v3.6 cache name');
   assert.ok(swText.includes('notificationclick'), 'sw.js missing notificationclick handler');
 
   const html = fs.readFileSync(path.join(root, 'public', 'standalone.html'), 'utf8');
@@ -247,5 +247,59 @@ test('v3.5.0 quests, chests, CEFR placement test, weekly report & reminders', ()
     'Розумне нагадування',
   ]) {
     assert.ok(html.includes(needle), `standalone.html missing v3.5.0 string: ${needle}`);
+  }
+});
+
+test('v3.6.0 QOL: unique contexts, anti-spam, Rubies currency, streak repair, timer & controlled physics', () => {
+  const iconsText = fs.readFileSync(path.join(srcDir, 'ui', 'icons.ts'), 'utf8');
+  assert.match(iconsText, /\bruby:\s*`/, 'icons.ts must export ruby SVG icon');
+
+  const currencyCheckFiles = [
+    path.join(srcDir, 'main.ts'),
+    path.join(srcDir, 'data', 'quests.ts'),
+    path.join(srcDir, 'data', 'retention.ts'),
+    ...walkFiles(path.join(srcDir, 'ui')).filter((f) => f.endsWith('.ts') && !f.endsWith('icons.ts')),
+  ];
+  for (const file of currencyCheckFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    const rel = path.relative(root, file);
+    assert.equal(content.includes('ICONS.gear'), false, `Currency ICONS.gear left in ${rel}`);
+    // Bare U+2699 without U+FE0F variation selector was the old currency symbol; U+2699+U+FE0F is Settings
+    assert.equal(/\u2699(?!\uFE0F)/.test(content), false, `Old bare gear currency glyph found in ${rel}`);
+  }
+
+  const ctxText = fs.readFileSync(path.join(srcDir, 'data', 'contextSentences.ts'), 'utf8');
+  for (const needle of ['detectWordCategory', 'excludeTemplateIds', 'fillContextPair', 'VERB_TEMPLATES_EN', 'SACKS', 'PUDDING']) {
+    assert.ok(ctxText.includes(needle), `contextSentences.ts missing ${needle}`);
+  }
+
+  const retentionText = fs.readFileSync(path.join(srcDir, 'data', 'retention.ts'), 'utf8');
+  for (const fn of ['getStreakRepairCost', 'canRepairStreak', 'repairStreak']) {
+    assert.ok(retentionText.includes(`export function ${fn}`), `retention.ts missing ${fn}`);
+  }
+
+  const physicsText = fs.readFileSync(path.join(srcDir, 'game', 'PhysicsBoard.ts'), 'utf8');
+  for (const sym of ['nudgePlank', 'setGravityTilt', 'pendulumOscTime']) {
+    assert.ok(physicsText.includes(sym), `PhysicsBoard.ts missing ${sym}`);
+  }
+
+  const gcText = fs.readFileSync(path.join(srcDir, 'game', 'GameController.ts'), 'utf8');
+  for (const sym of ['overheatTimer', 'speedMult', 'handleDeviceOrientation', 'setRelaxedMode', 'setTiltGravityEnabled']) {
+    assert.ok(gcText.includes(sym), `GameController.ts missing ${sym}`);
+  }
+
+  const swText = fs.readFileSync(path.join(root, 'public', 'sw.js'), 'utf8');
+  assert.ok(swText.includes('lexiscrew-pwa-v3.6.0'), 'sw.js missing v3.6.0 cache name');
+
+  const html = fs.readFileSync(path.join(root, 'public', 'standalone.html'), 'utf8');
+  for (const needle of [
+    'Рубіни',
+    'ПЕРЕГРІВ',
+    'Нахил телефона',
+    'Спокійний',
+    'Серія та Заморозка',
+    'Відновити серію',
+  ]) {
+    assert.ok(html.includes(needle), `standalone.html missing v3.6.0 string: ${needle}`);
   }
 });

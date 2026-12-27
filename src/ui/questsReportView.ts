@@ -42,7 +42,7 @@ function renderQuestCard(save: SaveState, q: QuestDef): string {
   const done = prog >= q.target;
   const claimed = cycle.claimedIds.includes(q.id);
   const pct = Math.min(100, Math.round((prog / q.target) * 100));
-  const rewards = [`+${q.rewardGears} ⚙`];
+  const rewards = [`+${q.rewardGears} 💎`];
   if (q.rewardHints) rewards.push(`+${q.rewardHints} 💡`);
   if (q.rewardBooster) rewards.push(`+1 ${BOOSTER_META[q.rewardBooster].name}`);
 
@@ -105,7 +105,7 @@ export function renderQuestsReportView(
     <div class="screen-header">
       <button id="qr-back" class="icon-btn" title="До меню">${ICONS.back}</button>
       <h1 class="screen-title">📜 Квести & Звіт</h1>
-      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <span class="gear-badge ruby-badge">${ICONS.ruby}<span>${save.gears}</span></span>
     </div>
 
     <div class="tab-toggle">
@@ -127,7 +127,7 @@ export function renderQuestsReportView(
             <span style="font-size:28px;">🧰</span>
             <div style="flex:1;min-width:0;">
               <strong>Латунна скриня дня</strong>
-              <div style="font-size:11.5px;color:var(--text-muted);">Нагорода: +${DAILY_CHEST_GEARS} ⚙, +${DAILY_CHEST_HINTS} 💡</div>
+              <div style="font-size:11.5px;color:var(--text-muted);">Нагорода: +${DAILY_CHEST_GEARS} 💎, +${DAILY_CHEST_HINTS} 💡</div>
             </div>
             ${save.dailyQuests.chestClaimed
               ? `<span class="quest-done-tag">✓ Відкрито</span>`
@@ -147,7 +147,7 @@ export function renderQuestsReportView(
             <span style="font-size:28px;">👑</span>
             <div style="flex:1;min-width:0;">
               <strong>Королівська скриня тижня</strong>
-              <div style="font-size:11.5px;color:var(--text-muted);">Нагорода: +${WEEKLY_CHEST_GEARS} ⚙, +${WEEKLY_CHEST_HINTS} 💡, +1 ${BOOSTER_META[WEEKLY_CHEST_BOOSTER].name}</div>
+              <div style="font-size:11.5px;color:var(--text-muted);">Нагорода: +${WEEKLY_CHEST_GEARS} 💎, +${WEEKLY_CHEST_HINTS} 💡, +1 ${BOOSTER_META[WEEKLY_CHEST_BOOSTER].name}</div>
             </div>
             ${save.weeklyQuests.chestClaimed
               ? `<span class="quest-done-tag">✓ Відкрито</span>`

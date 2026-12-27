@@ -27,6 +27,7 @@ export interface ActivePlank {
   removed: boolean;
   smashed: boolean;
   highlightTimer: number;
+  pendulumOscTime: number;
   lastPivotScrew: { screwIndex: number; lx: number; ly: number } | null;
 }
 
@@ -207,8 +208,15 @@ export class PhysicsBoard {
   public keySensor: KeySensorState | null = null;
   public time = 0;
   private allRemovedAt: number | null = null;
+  private gx = 0;
+  private gy = GRAVITY;
   private nonCollidingPairs: Set<string> = new Set();
   private callbacks: BoardEventCallbacks;
+
+  public setGravityTilt(nx: number, ny: number): void {
+    this.gx = Math.max(-520, Math.min(520, nx * 560));
+    this.gy = Math.max(500, Math.min(1080, ny * GRAVITY));
+  }
 
   constructor(prepared: PreparedLevel, callbacks: BoardEventCallbacks) {
     this.callbacks = callbacks;
@@ -264,6 +272,7 @@ export class PhysicsBoard {
         removed: false,
         smashed: false,
         highlightTimer: 0,
+        pendulumOscTime: 0,
         lastPivotScrew: null,
       };
     });
@@ -520,11 +529,16 @@ export class PhysicsBoard {
             p.omega += (p.pIdx % 2 === 0 ? 1 : -1) * 0.65;
           }
 
-          const alpha = (rx * GRAVITY) / (p.icm + r2);
+          const alpha = (rx * this.gy - ry * this.gx) / (p.icm + r2);
           const prevAngle = p.angle;
           const prevOmega = p.omega;
           p.omega += alpha * subDt;
-          p.omega *= Math.exp(-0.85 * subDt);
+          p.pendulumOscTime =
+            Math.abs(p.omega) > 0.14
+              ? p.pendulumOscTime + subDt
+              : Math.max(0, p.pendulumOscTime - subDt * 2);
+          const damping = p.pendulumOscTime > 3.0 ? 2.8 : 0.85;
+          p.omega *= Math.exp(-damping * subDt);
           const nextAngle = prevAngle + p.omega * subDt;
           p.angle = nextAngle;
 
@@ -577,7 +591,8 @@ export class PhysicsBoard {
             p.vy = p.omega * rx + 24;
             p.lastPivotScrew = null;
           }
-          p.vy += GRAVITY * subDt;
+          p.vx += this.gx * subDt;
+          p.vy += this.gy * subDt;
           p.vx *= Math.exp(-0.22 * subDt);
           p.omega *= Math.exp(-0.48 * subDt);
           p.cx += p.vx * subDt;
@@ -694,9 +709,40 @@ export class PhysicsBoard {
       if (p.removed || !p.pinnedIndices.includes(screwIndex)) continue;
       const dir = p.cx >= s.def.x ? 1 : -1;
       p.omega += dir * 0.35;
+      p.pendulumOscTime = 0;
     }
     this.recomputeCoverage();
     return s;
+  }
+
+  public nudgePlank(
+    plankId: string,
+    tapX: number,
+    tapY: number,
+  ): { nudged: boolean; lockedByScrews: boolean } {
+    const p = this.planks.find((pl) => pl.id === plankId && !pl.removed);
+    if (!p) return { nudged: false, lockedByScrews: false };
+    const activeHoles = p.holes.filter((h) => !this.screws[h.screwIndex].removed);
+    if (activeHoles.length >= 2) {
+      p.highlightTimer = 0.45;
+      return { nudged: false, lockedByScrews: true };
+    }
+    p.pendulumOscTime = 0;
+    p.highlightTimer = 0.45;
+    if (activeHoles.length === 1) {
+      const s = this.screws[activeHoles[0].screwIndex];
+      const rx = tapX - s.def.x;
+      const ry = tapY - s.def.y;
+      const cross = rx * (p.cy - s.def.y) - ry * (p.cx - s.def.x);
+      const dir = Math.abs(cross) > 40 ? (cross > 0 ? 1 : -1) : rx >= 0 ? -1 : 1;
+      p.omega = Math.max(-6.2, Math.min(6.2, p.omega + dir * 3.8));
+    } else {
+      const dir = p.cx >= tapX ? 1 : -1;
+      p.vy = Math.min(p.vy, 0) - 235;
+      p.vx += dir * 70;
+      p.omega = Math.max(-6.2, Math.min(6.2, p.omega + dir * 2.5));
+    }
+    return { nudged: true, lockedByScrews: false };
   }
 
   public decrementSteamTimers(exceptScrewIndex: number): boolean {
@@ -823,6 +869,14 @@ export class PhysicsBoard {
     const candidates = this.screws
       .filter((s) => !s.removed)
       .sort((a, b) => b.def.headLayer - a.def.headLayer);
+    for (const s of candidates) {
+      if (s.covered || s.frosted || s.locked || this.isChainBlocked(s)) continue;
+      const rx = s.def.isDigraph ? 30 : 24;
+      const ry = 24;
+      const dx = (x - s.def.x) / rx;
+      const dy = (y - s.def.y) / ry;
+      if (dx * dx + dy * dy <= 1.08) return s;
+    }
     for (const s of candidates) {
       const rx = s.def.isDigraph ? 28 : 22;
       const ry = 22;

@@ -1,4 +1,4 @@
-import { getWordContextPair } from '../data/contextSentences';
+import { fillContextPair, getWordContextPair, type ContextPair } from '../data/contextSentences';
 import { isExpertUnlocked } from '../data/progression';
 import { recordQuestEvent } from '../data/quests';
 import { recordLearningActivity } from '../data/retention';
@@ -30,11 +30,13 @@ export type TrainerTab = 'cloze' | 'sprint' | 'mistakes' | 'articles';
 export interface TrainerState {
   tab: TrainerTab;
   track: 'ALL' | 'MINE' | VocabTrack;
+  recentTemplateIds: string[];
   // Cloze
   clozeWord: VocabWord;
   clozeOptions: VocabWord[];
   clozeChosenId: string | null;
   clozeStreak: number;
+  clozeCtx: ContextPair;
   // Sprint (10-word quiz)
   sprintQueue: VocabWord[];
   sprintIndex: number;
@@ -42,6 +44,7 @@ export interface TrainerState {
   sprintChosen: string | null;
   sprintCorrect: number;
   sprintDone: boolean;
+  sprintCtx: ContextPair;
   // Mistakes & SRS review
   mistakeQueue: VocabWord[];
   mistakeIndex: number;
@@ -50,11 +53,13 @@ export interface TrainerState {
   mistakeCorrect: number;
   mistakeDone: boolean;
   mistakeIsFallback: boolean;
+  mistakeCtx: ContextPair;
   // Articles / Gender mini-exercise
   articleWord: VocabWord;
   articleExpected: string;
   articleChosen: string | null;
   articleStreak: number;
+  articleCtx: ContextPair;
 }
 
 const ARTICLE_CHOICES_BY_LANG: Record<TargetLang, readonly string[]> = {
@@ -191,11 +196,21 @@ function makeMistakeSession(save: SaveState): { queue: VocabWord[]; opts: string
   return { queue, opts, isFallback };
 }
 
+function pickUniqueCtx(recentIds: string[], word: VocabWord): ContextPair {
+  const ctx = getWordContextPair(word, true, { excludeTemplateIds: new Set(recentIds) });
+  if (ctx.templateId) {
+    recentIds.push(ctx.templateId);
+    if (recentIds.length > 8) recentIds.splice(0, recentIds.length - 8);
+  }
+  return ctx;
+}
+
 export function createTrainerState(
   save: SaveState,
   tab: TrainerTab = 'cloze',
   track: 'ALL' | 'MINE' | VocabTrack = 'ALL',
 ): TrainerState {
+  const recentTemplateIds: string[] = [];
   const c = makeClozeQuestion(save, track);
   const sp = makeSprintSession(save, track);
   const ms = makeMistakeSession(save);
@@ -203,16 +218,19 @@ export function createTrainerState(
   return {
     tab,
     track,
+    recentTemplateIds,
     clozeWord: c.word,
     clozeOptions: c.options,
     clozeChosenId: null,
     clozeStreak: 0,
+    clozeCtx: pickUniqueCtx(recentTemplateIds, c.word),
     sprintQueue: sp.queue,
     sprintIndex: 0,
     sprintOptions: sp.opts,
     sprintChosen: null,
     sprintCorrect: 0,
     sprintDone: false,
+    sprintCtx: pickUniqueCtx(recentTemplateIds, sp.queue[0]),
     mistakeQueue: ms.queue,
     mistakeIndex: 0,
     mistakeOptions: ms.opts,
@@ -220,10 +238,12 @@ export function createTrainerState(
     mistakeCorrect: 0,
     mistakeDone: false,
     mistakeIsFallback: ms.isFallback,
+    mistakeCtx: pickUniqueCtx(recentTemplateIds, ms.queue[0]),
     articleWord: art.word,
     articleExpected: art.expected,
     articleChosen: null,
     articleStreak: 0,
+    articleCtx: pickUniqueCtx(recentTemplateIds, art.word),
   };
 }
 
@@ -247,7 +267,7 @@ export function renderTrainerScreen(
   let bodyHtml = '';
   if (state.tab === 'cloze') {
     const answered = state.clozeChosenId !== null;
-    const ctxPair = getWordContextPair(state.clozeWord, !answered);
+    const ctxPair = answered ? fillContextPair(state.clozeCtx, state.clozeWord) : state.clozeCtx;
     bodyHtml = `
       <div class="brass-panel trainer-card">
         <div class="paper-top-meta" style="color:var(--text-muted);">
@@ -283,7 +303,7 @@ export function renderTrainerScreen(
           <div class="victory-stats">
             <div class="victory-stat"><strong>${state.mistakeCorrect}/${state.mistakeQueue.length}</strong><span>Вірно</span></div>
             <div class="victory-stat"><strong>+15 XP</strong><span>Щоденний прогрес</span></div>
-            <div class="victory-stat"><strong>+${bonus} ⚙</strong><span>Нагорода</span></div>
+            <div class="victory-stat"><strong>+${bonus} 💎</strong><span>Нагорода</span></div>
           </div>
           <div class="modal-actions-row">
             <button id="tr-ms-again" class="brass-btn">↻ Ще повторити</button>
@@ -294,7 +314,7 @@ export function renderTrainerScreen(
     } else {
       const cur = state.mistakeQueue[state.mistakeIndex];
       const answered = state.mistakeChosen !== null;
-      const ctxPair = getWordContextPair(cur, !answered);
+      const ctxPair = answered ? fillContextPair(state.mistakeCtx, cur) : state.mistakeCtx;
       const entry = save.dictionary[cur.id];
       const srsInfo = entry ? formatNextReviewShort(entry) : 'Нове слово';
       const pct = Math.round(((state.mistakeIndex + (answered ? 1 : 0)) / state.mistakeQueue.length) * 100);
@@ -331,7 +351,7 @@ export function renderTrainerScreen(
     const choices = ARTICLE_CHOICES_BY_LANG[save.lang];
     const answered = state.articleChosen !== null;
     const isCorrect = answered && state.articleChosen === state.articleExpected;
-    const ctxPair = getWordContextPair(state.articleWord, false);
+    const ctxPair = fillContextPair(state.articleCtx, state.articleWord);
     const gridCls = choices.length === 3 ? 'article-choices-grid cols-3' : 'article-choices-grid';
     bodyHtml = `
       <div class="brass-panel trainer-card">
@@ -360,7 +380,7 @@ export function renderTrainerScreen(
         </div>
         ${answered ? `
           <div class="grammar-tip-box">
-            <strong>${isCorrect ? '✓ Правильно! +6 ⚙ · +3 XP' : `✕ Правильна відповідь: «${state.articleExpected}»`}</strong>
+            <strong>${isCorrect ? '✓ Правильно! +6 💎 · +3 XP' : `✕ Правильна відповідь: «${state.articleExpected}»`}</strong>
             <div style="margin-top:4px;">💡 ${ARTICLE_TIP_BY_LANG[save.lang]}</div>
             <div class="context-sentence" style="margin-top:6px;">${langMeta.flag} ${ctxPair.en}</div>
             <div class="context-sentence-ua">🇺🇦 ${ctxPair.ua}</div>
@@ -377,7 +397,7 @@ export function renderTrainerScreen(
         <div class="victory-stats">
           <div class="victory-stat"><strong>${state.sprintCorrect}/${state.sprintQueue.length}</strong><span>Вірно</span></div>
           <div class="victory-stat"><strong>${Math.round((state.sprintCorrect / state.sprintQueue.length) * 100)}%</strong><span>Точність</span></div>
-          <div class="victory-stat"><strong>+${bonus} ⚙</strong><span>Нагорода</span></div>
+          <div class="victory-stat"><strong>+${bonus} 💎</strong><span>Нагорода</span></div>
         </div>
         <div class="modal-actions-row">
           <button id="tr-sprint-again" class="brass-btn">↻ Новий тест</button>
@@ -388,7 +408,7 @@ export function renderTrainerScreen(
   } else {
     const cur = state.sprintQueue[state.sprintIndex];
     const answered = state.sprintChosen !== null;
-    const ctxPair = getWordContextPair(cur, !answered);
+    const ctxPair = answered ? fillContextPair(state.sprintCtx, cur) : state.sprintCtx;
     const pct = Math.round(((state.sprintIndex + (answered ? 1 : 0)) / state.sprintQueue.length) * 100);
     bodyHtml = `
       <div class="brass-panel trainer-card">
@@ -423,7 +443,7 @@ export function renderTrainerScreen(
     <div class="screen-header">
       <button id="btn-trainer-back" class="icon-btn" title="До меню">${ICONS.back}</button>
       <h1 class="screen-title">Тренажер ${langMeta.flag}</h1>
-      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <span class="gear-badge ruby-badge">${ICONS.ruby}<span>${save.gears}</span></span>
     </div>
 
     <div class="tab-toggle trainer-tabs-4">
@@ -531,6 +551,7 @@ export function renderTrainerScreen(
     state.articleWord = art.word;
     state.articleExpected = art.expected;
     state.articleChosen = null;
+    state.articleCtx = pickUniqueCtx(state.recentTemplateIds, art.word);
     callbacks.onRerender();
   });
 
@@ -566,6 +587,7 @@ export function renderTrainerScreen(
     state.clozeWord = c.word;
     state.clozeOptions = c.options;
     state.clozeChosenId = null;
+    state.clozeCtx = pickUniqueCtx(state.recentTemplateIds, c.word);
     callbacks.onRerender();
   });
 
@@ -596,12 +618,14 @@ export function renderTrainerScreen(
     if (state.sprintIndex + 1 < state.sprintQueue.length) {
       state.sprintIndex += 1;
       state.sprintChosen = null;
+      const nextWord = state.sprintQueue[state.sprintIndex];
       state.sprintOptions = getQuizOptions(
-        state.sprintQueue[state.sprintIndex],
-        state.sprintQueue[state.sprintIndex].track,
+        nextWord,
+        nextWord.track,
         Date.now() + state.sprintIndex * 31,
         save.lang,
       );
+      state.sprintCtx = pickUniqueCtx(state.recentTemplateIds, nextWord);
     } else {
       state.sprintDone = true;
       const bonus = state.sprintCorrect * 6 + (state.sprintCorrect === state.sprintQueue.length ? 30 : 0);
@@ -622,6 +646,7 @@ export function renderTrainerScreen(
     state.sprintChosen = null;
     state.sprintCorrect = 0;
     state.sprintDone = false;
+    state.sprintCtx = pickUniqueCtx(state.recentTemplateIds, sp.queue[0]);
     callbacks.onRerender();
   });
   document.getElementById('tr-sprint-home')?.addEventListener('click', callbacks.onBack);
@@ -653,12 +678,14 @@ export function renderTrainerScreen(
     if (state.mistakeIndex + 1 < state.mistakeQueue.length) {
       state.mistakeIndex += 1;
       state.mistakeChosen = null;
+      const nextWord = state.mistakeQueue[state.mistakeIndex];
       state.mistakeOptions = getQuizOptions(
-        state.mistakeQueue[state.mistakeIndex],
-        state.mistakeQueue[state.mistakeIndex].track,
+        nextWord,
+        nextWord.track,
         Date.now() + state.mistakeIndex * 47,
         save.lang,
       );
+      state.mistakeCtx = pickUniqueCtx(state.recentTemplateIds, nextWord);
     } else {
       state.mistakeDone = true;
       const bonus = state.mistakeCorrect * 8 + (state.mistakeCorrect === state.mistakeQueue.length ? 25 : 0);
@@ -681,6 +708,7 @@ export function renderTrainerScreen(
     state.mistakeCorrect = 0;
     state.mistakeDone = false;
     state.mistakeIsFallback = ms.isFallback;
+    state.mistakeCtx = pickUniqueCtx(state.recentTemplateIds, ms.queue[0]);
     callbacks.onRerender();
   });
   document.getElementById('tr-ms-home')?.addEventListener('click', callbacks.onBack);

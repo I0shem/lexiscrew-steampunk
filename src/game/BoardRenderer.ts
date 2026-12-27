@@ -191,6 +191,20 @@ export class BoardRenderer {
       }
     }
 
+    // Subtle overlay ring so covered target letters remain easy to locate
+    for (const s of board.screws) {
+      if (s.removed || !s.covered || !state.activeWordTokensNeeded.has(s.def.token)) continue;
+      const r = (s.def.isDigraph ? 29 : 23) + Math.sin(board.time * 5.2) * 2.2;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 206, 86, ${0.42 + Math.sin(board.time * 5.2) * 0.22})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(s.def.x, s.def.y, r, board.time * 0.9, board.time * 0.9 + Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (const fk of state.flyingKeys) {
       const t = 1 - Math.pow(1 - fk.progress, 3);
       const x = fk.startX + (fk.targetX - fk.startX) * t;

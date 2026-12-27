@@ -66,7 +66,7 @@ export function renderLanguageModal(
         </div>
 
         <button id="btn-lang-cefr-test" class="secondary-btn" style="width:100%;margin-top:8px;">
-          🧭 ${save.cefrLevel ? `Перевірити рівень CEFR (зараз: ${save.cefrLevel})` : 'Пройти тест рівня CEFR (+45 ⚙)'}
+          🧭 ${save.cefrLevel ? `Перевірити рівень CEFR (зараз: ${save.cefrLevel})` : 'Пройти тест рівня CEFR (+45 💎)'}
         </button>
 
         <div class="lang-xp-box">
@@ -83,7 +83,7 @@ export function renderLanguageModal(
             `).join('')}
           </div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">
-            За виконання цілі дня: <strong>+25 ⚙</strong>. Усього XP: <strong>${save.totalXp}</strong>.
+            За виконання цілі дня: <strong>+25 💎</strong>. Усього XP: <strong>${save.totalXp}</strong>.
           </div>
         </div>
       </div>

@@ -37,21 +37,21 @@ const TUTORIAL_SLIDES = [
   },
   {
     emoji: '🎯',
-    title: '2. Бонус за порядок і штраф',
-    body: 'На стрічці підсвічується наступна очікувана літера. Якщо обирати літери СТРОГО ПО ЧЕРЗІ — отримуєш +15…+40 балів і +50 за слово (+5 ⚙). Не по порядку — штраф −15 оч. (в Експерті −25 оч.)!',
-    visual: 'По порядку: +15..+40  |  Порушення: −15 оч.',
+    title: '2. Бонус за порядок і швидкість',
+    body: 'На стрічці підсвічується наступна очікувана літера. Якщо обирати літери СТРОГО ПО ЧЕРЗІ — отримуєш +15…+40 балів і +50 за слово (+5 💎), а швидкий збір дає множник ×1.5 або ×2.0! Не по порядку — штраф −15 оч. (в Експерті −25 оч.).',
+    visual: 'По порядку: +15..+40  |  Швидкість: ×1.5 / ×2.0',
   },
   {
     emoji: '🔥',
-    title: '3. Буфер і «Чистий друк»',
-    body: 'Зайві літери, яких немає у поточному слові, летять у буфер (−10 оч.) і скидають комбо. Слово без жодної зайвої літери дає множник шестерень ×1.5 → ×2.0 → ×3.0!',
-    visual: 'Буфер −10 оч.  |  Чистий друк ×3.0 ⚙',
+    title: '3. Буфер, «Перегрів» і «Чистий друк»',
+    body: 'Зайві літери летять у буфер (−10 → −15 → −25 оч.) і скидають комбо. 3+ помилки за короткий час викликають <strong>Перегрів механізму</strong> на 1.6 с — не спам! Слово без зайвих літер дає множник рубінів ×1.5 → ×2.0 → ×3.0.',
+    visual: 'Анти-спам: 1.6 с пауза  |  Чистий друк ×3.0 💎',
   },
   {
     emoji: '🛠️',
-    title: '4. Перешкоди й бустери',
-    body: 'Зустрічай скло (?), замки (🔒), манометри (⏱), броню (×2) та ланцюги (⛓). Використовуй Розумну підказку (💡) і 4 інструменти: Дриль, Магніт, Молоток та Лупу.',
-    visual: '?  ·  🔒🔑  ·  ⏱  ·  ×2  ·  ⛓',
+    title: '4. Перешкоди, фізика й бустери',
+    body: 'Зустрічай скло (?), замки (🔒), манометри (⏱), броню (×2) та ланцюги (⛓). Торкайся пластини, щоб злегка підштовхнути її (або увімкни нахил телефона в Налаштуваннях). Використовуй Розумну підказку (💡) і 4 бустери.',
+    visual: 'Тап по пластині · Нахил · ? · 🔒🔑 · ⏱ · ×2 · ⛓',
   },
   {
     emoji: '👑',
@@ -106,14 +106,15 @@ export function renderRulesScreen(
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Система балів і 3 зірки ★★★</span></p>
       <div class="rule-row"><span class="rule-tag good">+15…+40</span><span>Правильна <strong>наступна</strong> літера слова по порядку (кожна наступна в серії +5)</span></div>
-      <div class="rule-row"><span class="rule-tag good">+50 оч.</span><span>Ідеальний порядок усього слова (+5 ⚙, в Експерті +10 ⚙)</span></div>
+      <div class="rule-row"><span class="rule-tag good">+50 оч.</span><span>Ідеальний порядок усього слова (+5 💎, в Експерті +10 💎)</span></div>
+      <div class="rule-row"><span class="rule-tag good">⚡ ×1.5 / ×2.0</span><span>Множник швидкості збору слова (таймер можна вимкнути у «Спокійному» режимі)</span></div>
       <div class="rule-row"><span class="rule-tag bad">−15 оч.</span><span>Літера зі слова обрана <strong>не по порядку</strong> (в Експерті −25 оч.) і скидає серію</span></div>
-      <div class="rule-row"><span class="rule-tag bad">−10 оч.</span><span>Зайва літера полетіла у буфер та скинула комбо «Чистий друк»</span></div>
-      <div class="rule-row"><span class="rule-tag good">★★★</span><span>3 зірки: 100% тест, без порятунку, штрафів порядку ≤ 30. Автоматична серія днів бережеться <strong>Заморозкою (до 2)</strong>.</span></div>
+      <div class="rule-row"><span class="rule-tag bad">−10…−25</span><span>Зайва літера полетіла у буфер (зростаючий штраф), 3+ помилки за 2.2 с запускають <strong>Перегрів</strong> на 1.6 с</span></div>
+      <div class="rule-row"><span class="rule-tag good">★★★</span><span>3 зірки: 100% тест, без порятунку, штрафів порядку ≤ 30 (або швидке проходження).</span></div>
     </div>
     <div class="brass-panel rules-block">
-      <p class="section-label"><span>Комбо «Чистий друк» та діакритика</span></p>
-      <p class="rules-text">За кожне слово без жодної літери в буфері множник шестерень зростає: <strong>×1.0 → ×1.5 → ×2.0 → ×3.0</strong>. Літери з діакритикою (<strong>Ñ, Ä..Ü, Ç, É..Ê, Ã..Õ, Ą..Ż, Č..Ž</strong>) мають <strong>золотий обід</strong> на дошці — їх легко впізнати!</p>
+      <p class="section-label"><span>Комбо «Чистий друк», фізика та діакритика</span></p>
+      <p class="rules-text">За кожне слово без жодної літери в буфері множник рубінів зростає: <strong>×1.0 → ×1.5 → ×2.0 → ×3.0</strong>. Літери з діакритикою (<strong>Ñ, Ä..Ü, Ç, É..Ê, Ã..Õ, Ą..Ż, Č..Ž</strong>) мають <strong>золотий обід</strong> на дошці. Якщо пластина закриває потрібну літеру — натисни на саму пластину, щоб злегка підштовхнути її, або увімкни <strong>Нахил телефона</strong> у Налаштуваннях!</p>
     </div>
   `;
 
@@ -138,8 +139,8 @@ export function renderRulesScreen(
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Режими гри та навчання</span></p>
       <div class="rule-row"><span class="rule-ico">🌍</span><div><strong>8 мов в одному застосунку</strong><div class="rule-desc">Вивчай 🇬🇧 EN, 🇪🇸 ES, 🇮🇹 IT, 🇵🇱 PL, 🇩🇪 DE, 🇫🇷 FR, 🇵🇹 PT та 🇨🇿 CZ (16 300+ записів, понад 1 100 унікальних слів у кожній новій мові).</div></div></div>
-      <div class="rule-row"><span class="rule-ico">📜</span><div><strong>Щоденні та тижневі квести + Скрині</strong><div class="rule-desc">Щодня 3 квести й <strong>Латунна скриня дня</strong> (+70 ⚙, +1 💡), щотижня 2 квести й <strong>Королівська скриня тижня</strong> (+150 ⚙, +1 💡, +1 Молоток).</div></div></div>
-      <div class="rule-row"><span class="rule-ico">🧭</span><div><strong>Адаптивний тест рівня CEFR</strong><div class="rule-desc">10 запитань (A1–C1) з визначенням рекомендованої складності та набору слів. Перше калібрування дарує <strong>+45 ⚙</strong>.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">📜</span><div><strong>Щоденні та тижневі квести + Скрині</strong><div class="rule-desc">Щодня 3 квести й <strong>Латунна скриня дня</strong> (+70 💎, +1 💡), щотижня 2 квести й <strong>Королівська скриня тижня</strong> (+150 💎, +1 💡, +1 Молоток).</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🧭</span><div><strong>Адаптивний тест рівня CEFR</strong><div class="rule-desc">10 запитань (A1–C1) з визначенням рекомендованої складності та набору слів. Перше калібрування дарує <strong>+45 💎</strong>.</div></div></div>
       <div class="rule-row"><span class="rule-ico">📊</span><div><strong>Тижневий звіт & Нагадування</strong><div class="rule-desc">7-денний графік XP, етапи SRS, покриття CEFR, тренування найслабшої теми та не-спам локальні нагадування раз на день.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔁</span><div><strong>Автоматичне повторення (SRS)</strong><div class="rule-desc">Гра сама відстежує твої помилки та повертає слова в потрібний час через 4 стадії засвоєння (Знайоме → Майстер).</div></div></div>
       <div class="rule-row"><span class="rule-ico">🏷️</span><div><strong>Тренажер «Артиклі / Рід»</strong><div class="rule-desc">Окрема вкладка у Тренажері: обирай правильний артикль або рід (a/an, el/la, il/la/lo/lʼ, der/die/das, le/la/lʼ, o/a, m./ż./n., m./ž./s.) із граматичною підказкою.</div></div></div>
@@ -147,7 +148,7 @@ export function renderRulesScreen(
       <div class="rule-row"><span class="rule-ico">👑</span><div><strong>Режим Експерт (після 50 рівнів)</strong><div class="rule-desc">Цитадель із рідкісними словами C2, штрафом −25 оч. і 4 ексклюзивними скінами.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔤</span><div><strong>СловоДрук (Wordle)</strong><div class="rule-desc">Вгадуй слово на 5, 6 або 7 літер із власною клавіатурою діакритики для кожної мови.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🎓</span><div><strong>Тренажер і «Помилки & SRS»</strong><div class="rule-desc">Вправляйся вставляти слова у речення (Cloze), тест на 10 слів, цільове повторення помилок і тренування артиклів/роду.</div></div></div>
-      <div class="rule-row"><span class="rule-ico">🧊</span><div><strong>Щоденна ціль XP & Заморозка</strong><div class="rule-desc">Обирай 30/50/100 XP щодня (+25 ⚙ за ціль). Заморозка (до 2 шт.) автоматично рятує серію при пропущеному дні.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🧊</span><div><strong>Щоденна ціль XP, Заморозка й Відновлення</strong><div class="rule-desc">Натисни на значок 🔥 або 🧊 у меню, щоб побачити 7-денний календар, купити заморозку (до 2 шт.) або відновити втрачену серію протягом 48 год за 💎 Рубіни.</div></div></div>
     </div>
   `;
 

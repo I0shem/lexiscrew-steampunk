@@ -45,14 +45,16 @@ import {
   isExpertUnlocked,
   syncExpertSkinUnlocks,
 } from './data/progression';
-import { getWordContextPair } from './data/contextSentences';
+import { fillContextPair, getWordContextPair, type ContextPair } from './data/contextSentences';
 import {
   buyStreakFreeze,
+  canRepairStreak,
   checkAndApplyStreakFreeze,
   computeLevelStars,
   getTodayXp,
   getTotalCampaignStars,
   recordLearningActivity,
+  repairStreak,
 } from './data/retention';
 import {
   formatNextReviewShort,
@@ -99,6 +101,7 @@ import { createCefrSession, type CefrSession } from './data/cefrTest';
 import { checkDueStudyReminder } from './data/weeklyReport';
 import { renderCefrModal } from './ui/cefrModal';
 import { renderQuestsReportView, type QuestsTab } from './ui/questsReportView';
+import { renderStreakModal } from './ui/streakModal';
 
 type ScreenName =
   | 'menu'
@@ -123,6 +126,7 @@ interface QuizState {
   selectedOption: string | null;
   correctCount: number;
   quizBonusGears: number;
+  contexts: Record<string, ContextPair>;
 }
 
 interface VictoryState {
@@ -142,6 +146,8 @@ interface VictoryState {
   levelScore: number;
   orderBonusTotal: number;
   orderPenaltyTotal: number;
+  elapsedSec: number;
+  isNewBestTime: boolean;
   dailyStreak: number;
   dailyBonusAdded: boolean;
   adventRewardLabel?: string;
@@ -184,7 +190,9 @@ let freezeNotice =
   startupFreeze.frozeCount > 0
     ? `🧊 Заморозка врятувала твою серію (використано: ${startupFreeze.frozeCount}). Залишилось: ${save.streakFreezes}/${STREAK_FREEZE_MAX}`
     : startupFreeze.streakLost
-      ? 'Серія днів скинулась — почни нову сьогодні!'
+      ? canRepairStreak(save).available
+        ? 'Серія скинулась — натисни 🔥 у меню, щоб відновити за 💎 протягом 48 год!'
+        : 'Серія днів скинулась — почни нову сьогодні!'
       : '';
 const startupReminder = checkDueStudyReminder(save);
 if (!freezeNotice && startupReminder) freezeNotice = startupReminder;
@@ -220,6 +228,8 @@ let settingsOpen = false;
 let languageOpen = false;
 let cefrOpen = false;
 let cefrSession: CefrSession | null = null;
+let streakOpen = false;
+let streakFeedback = '';
 let questsTab: QuestsTab = 'quests';
 let questsFeedback = '';
 let settingsReturnToPause = false;
@@ -382,7 +392,7 @@ function formatClock(totalSeconds: number): string {
 }
 
 function isModalActive(): boolean {
-  return Boolean(quizState || victoryData || blitzOverStats || pauseOpen || settingsOpen || languageOpen || cefrOpen || tutorialOpen);
+  return Boolean(quizState || victoryData || blitzOverStats || pauseOpen || settingsOpen || languageOpen || cefrOpen || streakOpen || tutorialOpen);
 }
 
 function grantAdventDoorRewards(day: number): string {
@@ -392,7 +402,7 @@ function grantAdventDoorRewards(day: number): string {
   const parts: string[] = [];
   if (door.gears) {
     save.gears += door.gears;
-    parts.push(`+${door.gears} ⚙`);
+    parts.push(`+${door.gears} 💎`);
   }
   if (door.hints) {
     save.hints += door.hints;
@@ -488,6 +498,7 @@ function showScreen(screen: ScreenName): void {
   settingsOpen = false;
   languageOpen = false;
   cefrOpen = false;
+  streakOpen = false;
   tutorialOpen = false;
   if (screen !== 'game') {
     quizState = null;
@@ -527,6 +538,7 @@ function openTutorial(resumeGame: boolean): void {
   tutorialResumeGame = resumeGame;
   pauseOpen = false;
   settingsOpen = false;
+  streakOpen = false;
   if (resumeGame) gameController.setPaused(true);
   renderTutorial();
 }
@@ -571,6 +583,7 @@ function launchLevel(levelId: number): void {
   blitzOverStats = null;
   pauseOpen = false;
   settingsOpen = false;
+  streakOpen = false;
   activeMechanicTipKey = null;
   dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
@@ -589,6 +602,7 @@ function launchDaily(dateKey?: string): void {
   blitzOverStats = null;
   pauseOpen = false;
   settingsOpen = false;
+  streakOpen = false;
   activeMechanicTipKey = null;
   dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
@@ -604,6 +618,7 @@ function launchAdventDoor(day: number): void {
   blitzOverStats = null;
   pauseOpen = false;
   settingsOpen = false;
+  streakOpen = false;
   activeMechanicTipKey = null;
   dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
@@ -619,6 +634,7 @@ function launchExpert(expertId: number): void {
   blitzOverStats = null;
   pauseOpen = false;
   settingsOpen = false;
+  streakOpen = false;
   activeMechanicTipKey = null;
   dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
@@ -634,6 +650,7 @@ function launchBlitz(): void {
   blitzOverStats = null;
   pauseOpen = false;
   settingsOpen = false;
+  streakOpen = false;
   activeMechanicTipKey = null;
   dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
@@ -650,6 +667,7 @@ function launchReview(): void {
   pauseOpen = false;
   settingsOpen = false;
   languageOpen = false;
+  streakOpen = false;
   activeMechanicTipKey = null;
   dismissedHintWordId = null;
   elModalRoot.innerHTML = '';
@@ -676,6 +694,7 @@ function openLanguageModal(): void {
   languageOpen = true;
   settingsOpen = false;
   pauseOpen = false;
+  streakOpen = false;
   renderLanguageModal(elModalRoot, save, {
     onClose: () => {
       languageOpen = false;
@@ -690,12 +709,54 @@ function openLanguageModal(): void {
   });
 }
 
+function openStreakModal(): void {
+  streakOpen = true;
+  streakFeedback = '';
+  languageOpen = false;
+  settingsOpen = false;
+  pauseOpen = false;
+  cefrOpen = false;
+  tutorialOpen = false;
+  renderStreak();
+}
+
+function renderStreak(): void {
+  if (!streakOpen) return;
+  renderStreakModal(elModalRoot, save, streakFeedback || null, {
+    onClose: () => {
+      streakOpen = false;
+      streakFeedback = '';
+      elModalRoot.innerHTML = '';
+      refreshCurrentView();
+    },
+    onBuyFreeze: () => {
+      const res = buyStreakFreeze(save);
+      streakFeedback = res.message;
+      sfx.playQuizFeedback(res.ok);
+      if (res.ok) haptics.medium();
+      else haptics.blocked();
+      refreshCurrentView();
+      renderStreak();
+    },
+    onRepairStreak: () => {
+      const res = repairStreak(save);
+      streakFeedback = res.message;
+      sfx.playQuizFeedback(res.ok);
+      if (res.ok) haptics.victory();
+      else haptics.blocked();
+      refreshCurrentView();
+      renderStreak();
+    },
+  });
+}
+
 function openCefrTest(): void {
   sfx.unlock();
   music.unlockAndStart();
   languageOpen = false;
   settingsOpen = false;
   pauseOpen = false;
+  streakOpen = false;
   tutorialOpen = false;
   cefrOpen = true;
   cefrSession = createCefrSession(save.lang);
@@ -783,15 +844,16 @@ function renderMenu(): void {
   const dueWords = getDueReviewWords(save);
   const todayXp = getTodayXp(save);
   const xpPct = Math.min(100, Math.round((todayXp / save.dailyXpGoal) * 100));
+  const repairInfo = canRepairStreak(save);
 
   elMenu.innerHTML = `
     <div class="hub-topbar">
       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
         <button id="btn-menu-lang" class="lang-pill" title="Паспорт мов (${langMeta.label})">${langMeta.flag} ${langMeta.shortCode}</button>
         <span class="rank-pill">🎖️ ${rank}</span>
-        <span class="streak-pill" title="Серія днів">🔥 ${save.dailyStreak}</span>
-        <span class="freeze-pill" title="Заморозка серії">🧊 ${save.streakFreezes}/${STREAK_FREEZE_MAX}</span>
-        <span class="gear-badge" id="menu-gears-badge">${ICONS.gear}<span>${save.gears}</span></span>
+        <button id="btn-streak-info" class="streak-pill interactive-pill" title="Серія днів — натисни для деталей і відновлення">🔥 ${save.dailyStreak}${repairInfo.available ? ' !' : ''}</button>
+        <button id="btn-freeze-info" class="freeze-pill interactive-pill" title="Заморозка серії — натисни для деталей і купівлі">🧊 ${save.streakFreezes}/${STREAK_FREEZE_MAX}</button>
+        <span class="gear-badge ruby-badge" id="menu-gears-badge">${ICONS.ruby}<span>${save.gears}</span></span>
       </div>
       <div class="topbar-icons">
         <button id="btn-menu-snow" class="icon-btn ${save.snowMode === 'off' ? 'muted' : ''}" title="Сніжок: ${SNOW_MODE_META[save.snowMode].label}">${SNOW_MODE_META[save.snowMode].emoji}</button>
@@ -810,7 +872,7 @@ function renderMenu(): void {
       <div class="xp-goal-strip" id="hero-xp-strip" title="Натисни, щоб змінити щоденну ціль XP">
         <span class="xp-goal-label">⚡ ${todayXp}/${save.dailyXpGoal} XP</span>
         <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
-        <span class="xp-goal-pct">${xpPct >= 100 ? '✓ +25⚙' : `${xpPct}%`}</span>
+        <span class="xp-goal-pct">${xpPct >= 100 ? '✓ +25💎' : `${xpPct}%`}</span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
         <button id="btn-hero-setup" class="hero-setup-pill" title="Змінити тему, складність або словник">
@@ -871,7 +933,7 @@ function renderMenu(): void {
       <button id="nav-cefr" class="hub-card">
         <span class="hub-card-icon">🧭</span>
         <strong>Тест рівня CEFR</strong>
-        <span>${save.cefrLevel ? `Рівень: ${save.cefrLevel} (${save.cefrScorePct}%)` : '10 питань A1–C1 · +45 ⚙'}</span>
+        <span>${save.cefrLevel ? `Рівень: ${save.cefrLevel} (${save.cefrScorePct}%)` : '10 питань A1–C1 · +45 💎'}</span>
       </button>
 
       <button id="nav-daily" class="hub-card">
@@ -908,6 +970,8 @@ function renderMenu(): void {
   `;
 
   document.getElementById('btn-menu-lang')!.onclick = openLanguageModal;
+  document.getElementById('btn-streak-info')!.onclick = openStreakModal;
+  document.getElementById('btn-freeze-info')!.onclick = openStreakModal;
   document.getElementById('hero-xp-strip')!.onclick = openLanguageModal;
   document.getElementById('btn-dismiss-freeze')?.addEventListener('click', () => {
     freezeNotice = '';
@@ -973,7 +1037,7 @@ function renderWordle(): void {
   renderWordleScreen(elWordle, save, wordleState, {
     onBack: () => showScreen('menu'),
     onRestart: (len, trk, isDaily) => {
-      wordleState = createWordleState(save, len, trk, isDaily);
+      wordleState = createWordleState(save, len, trk, isDaily, wordleState?.recentTemplateIds ?? []);
       renderWordle();
     },
     onRerender: renderWordle,
@@ -1010,7 +1074,7 @@ function renderDaily(): void {
     <div class="screen-header">
       <button id="btn-daily-back" class="icon-btn" title="До меню">${ICONS.back}</button>
       <h1 class="screen-title">Щоденний & Адвент</h1>
-      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <span class="gear-badge ruby-badge">${ICONS.ruby}<span>${save.gears}</span></span>
     </div>
 
     <div class="brass-panel" style="display:flex;flex-direction:column;gap:8px;">
@@ -1018,7 +1082,7 @@ function renderDaily(): void {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <div>
           <strong style="font-family:var(--font-display);font-size:17px;color:var(--brass-bright);">Виклик дня · ${todayKey.slice(5)}</strong>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Нагорода: +90 ⚙ · +1 💡 · +1 Магніт</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Нагорода: +90 💎 · +1 💡 · +1 Магніт</div>
         </div>
         <span class="streak-pill">🔥 ${save.dailyStreak}</span>
       </div>
@@ -1035,7 +1099,7 @@ function renderDaily(): void {
         <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Автоматично рятує серію, якщо пропустиш 1–2 дні</div>
       </div>
       <button id="btn-daily-buy-freeze" class="${save.streakFreezes >= STREAK_FREEZE_MAX ? 'secondary-btn' : 'brass-btn'}" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;" ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'disabled' : ''}>
-        ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'Максимум' : `${STREAK_FREEZE_COST} ⚙`}
+        ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'Максимум' : `${STREAK_FREEZE_COST} 💎`}
       </button>
     </div>
 
@@ -1118,7 +1182,7 @@ function renderTrophies(): void {
     <div class="screen-header">
       <button id="btn-trophies-back" class="icon-btn" title="До меню">${ICONS.back}</button>
       <h1 class="screen-title">Музей & Досягнення</h1>
-      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <span class="gear-badge ruby-badge">${ICONS.ruby}<span>${save.gears}</span></span>
     </div>
 
     <div class="brass-panel" style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
@@ -1163,8 +1227,8 @@ function renderTrophies(): void {
               claimed
                 ? `<span style="font-size:11px;color:var(--success);font-weight:700;white-space:nowrap;">Отримано</span>`
                 : unlocked
-                  ? `<button id="btn-ach-${ach.id}" class="brass-btn" style="padding:6px 10px;font-size:11.5px;white-space:nowrap;" data-ach="${ach.id}">+${ach.rewardGears} ⚙</button>`
-                  : `<span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);white-space:nowrap;">+${ach.rewardGears} ⚙</span>`
+                  ? `<button id="btn-ach-${ach.id}" class="brass-btn" style="padding:6px 10px;font-size:11.5px;white-space:nowrap;" data-ach="${ach.id}">+${ach.rewardGears} 💎</button>`
+                  : `<span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);white-space:nowrap;">+${ach.rewardGears} 💎</span>`
             }
           </div>
         `;
@@ -1186,7 +1250,7 @@ function renderTrophies(): void {
       persistSave(save);
       sfx.playWordVictoryChord();
       haptics.victory();
-      trophyFeedback = `Досягнення «${ach.title}»: +${ach.rewardGears} ⚙!`;
+      trophyFeedback = `Досягнення «${ach.title}»: +${ach.rewardGears} 💎!`;
       renderTrophies();
     };
   });
@@ -1200,7 +1264,7 @@ function renderShop(): void {
     <div class="screen-header">
       <button id="btn-shop-back" class="icon-btn" title="До меню">${ICONS.back}</button>
       <h1 class="screen-title">Магазин Скінів</h1>
-      <span class="gear-badge" id="shop-gears-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <span class="gear-badge ruby-badge" id="shop-gears-badge">${ICONS.ruby}<span>${save.gears}</span></span>
     </div>
 
     ${shopFeedback ? `<div class="brass-panel" style="font-size:12.5px;text-align:center;color:var(--brass-bright);">${escapeHtml(shopFeedback)}</div>` : ''}
@@ -1218,7 +1282,7 @@ function renderShop(): void {
               ? 'Одягнути'
               : lockedExpert
                 ? `👑 За E${sk.expertRequired}`
-                : `${sk.price} ⚙`;
+                : `${sk.price} 💎`;
           return `
             <div class="skin-card ${equipped ? 'equipped' : ''} ${lockedExpert ? 'expert-locked-card' : ''}">
               <div class="skin-swatch" style="background:${sk.preview};"></div>
@@ -1246,7 +1310,7 @@ function renderShop(): void {
               ? 'Одягнути'
               : lockedExpert
                 ? `👑 За E${sk.expertRequired}`
-                : `${sk.price} ⚙`;
+                : `${sk.price} 💎`;
           return `
             <div class="skin-card ${equipped ? 'equipped' : ''} ${lockedExpert ? 'expert-locked-card' : ''}">
               <div class="skin-swatch" style="background:var(--bg-well);">
@@ -1270,21 +1334,21 @@ function renderShop(): void {
           <strong>💡 Розумна підказка (запас: ${save.hints})</strong>
           <span>Відкриває літеру і підсвічує клавішу на полі</span>
         </div>
-        <button id="btn-buy-hint" class="brass-btn" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;">${HINT_COST} ⚙</button>
+        <button id="btn-buy-hint" class="brass-btn" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;">${HINT_COST} 💎</button>
       </div>
       <div class="ach-row">
         <div>
           <strong>🧊 Заморозка серії (${save.streakFreezes}/${STREAK_FREEZE_MAX})</strong>
           <span>Автоматично рятує серію при пропуску 1–2 днів</span>
         </div>
-        <button id="btn-buy-freeze" class="${save.streakFreezes >= STREAK_FREEZE_MAX ? 'secondary-btn' : 'brass-btn'}" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;" ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'disabled' : ''}>${save.streakFreezes >= STREAK_FREEZE_MAX ? 'Макс.' : `${STREAK_FREEZE_COST} ⚙`}</button>
+        <button id="btn-buy-freeze" class="${save.streakFreezes >= STREAK_FREEZE_MAX ? 'secondary-btn' : 'brass-btn'}" style="padding:7px 11px;font-size:11.5px;white-space:nowrap;" ${save.streakFreezes >= STREAK_FREEZE_MAX ? 'disabled' : ''}>${save.streakFreezes >= STREAK_FREEZE_MAX ? 'Макс.' : `${STREAK_FREEZE_COST} 💎`}</button>
       </div>
       <div class="skin-grid">
         ${BOOSTER_KEYS.map((bk) => `
           <div class="skin-card">
             <div style="display:flex;align-items:center;gap:6px;color:var(--brass-bright);">${icons[bk]}<strong>${BOOSTER_META[bk].name}</strong></div>
             <small>${BOOSTER_META[bk].shortDesc} · В наявності: ${save.boosters[bk]}</small>
-            <button id="btn-buy-${bk}" class="secondary-btn" style="padding:7px 8px;font-size:11.5px;" data-buy-booster="${bk}">+1 · ${BOOSTER_COST[bk]} ⚙</button>
+            <button id="btn-buy-${bk}" class="secondary-btn" style="padding:7px 8px;font-size:11.5px;" data-buy-booster="${bk}">+1 · ${BOOSTER_COST[bk]} 💎</button>
           </div>
         `).join('')}
       </div>
@@ -1312,7 +1376,7 @@ function renderShop(): void {
         shopFeedback = `Придбано та одягнено «${sk.name}»!`;
       } else {
         sfx.playQuizFeedback(false);
-        shopFeedback = `Не вистачає шестерень (потрібно ${sk.price} ⚙).`;
+        shopFeedback = `Не вистачає рубінів (потрібно ${sk.price} 💎).`;
       }
       persistSave(save);
       gameController.refreshSkins();
@@ -1339,7 +1403,7 @@ function renderShop(): void {
         shopFeedback = `Придбано та одягнено «${sk.name}»!`;
       } else {
         sfx.playQuizFeedback(false);
-        shopFeedback = `Не вистачає шестерень (потрібно ${sk.price} ⚙).`;
+        shopFeedback = `Не вистачає рубінів (потрібно ${sk.price} 💎).`;
       }
       persistSave(save);
       gameController.refreshSkins();
@@ -1350,7 +1414,7 @@ function renderShop(): void {
   document.getElementById('btn-buy-hint')!.onclick = () => {
     if (save.gears < HINT_COST) {
       sfx.playQuizFeedback(false);
-      shopFeedback = `Потрібно ${HINT_COST} ⚙ для підказки.`;
+      shopFeedback = `Потрібно ${HINT_COST} 💎 для підказки.`;
     } else {
       save.gears -= HINT_COST;
       save.hints += 1;
@@ -1377,7 +1441,7 @@ function renderShop(): void {
       const cost = BOOSTER_COST[bk];
       if (save.gears < cost) {
         sfx.playQuizFeedback(false);
-        shopFeedback = `Потрібно ${cost} ⚙ для «${BOOSTER_META[bk].name}».`;
+        shopFeedback = `Потрібно ${cost} 💎 для «${BOOSTER_META[bk].name}».`;
       } else {
         save.gears -= cost;
         addBoosterCharge(save, bk, 1);
@@ -1417,12 +1481,12 @@ function renderGameHUD(snap: GameSnapshot): void {
         ${
           isBlitz
             ? `<span class="blitz-timer">${formatClock(snap.blitzTimeLeft)}</span><span>${snap.blitzWords} сл. · ${snap.blitzScore} оч.</span>`
-            : `<span>${TRACK_META[snap.track].label}</span><button id="btn-game-mode-toggle" class="mode-switch-mini">${snap.mode === 'UA_TO_EN' ? langMeta.pairUaToTarget : langMeta.pairTargetToUa}</button><span>${snap.remainingScrews} кл.</span>`
+            : `<span>${TRACK_META[snap.track].label}</span><button id="btn-game-mode-toggle" class="mode-switch-mini">${snap.mode === 'UA_TO_EN' ? langMeta.pairUaToTarget : langMeta.pairTargetToUa}</button><span>${snap.remainingScrews} кл.</span>${!snap.relaxedMode ? `<span id="game-level-timer" class="level-timer-pill">⏱ ${formatClock(snap.elapsedSec)}</span>` : ''}`
         }
       </div>
     </div>
     <button id="btn-game-theme" class="icon-btn" title="Змінити тему">${THEME_META[snap.theme].emoji}</button>
-    <span class="gear-badge">${ICONS.gear}<span>${snap.gears}</span></span>
+    <span class="gear-badge ruby-badge">${ICONS.ruby}<span>${snap.gears}</span></span>
     <button id="btn-game-restart" class="icon-btn" title="Спочатку">${ICONS.restart}</button>
   `;
 
@@ -1480,7 +1544,7 @@ function renderGameHUD(snap: GameSnapshot): void {
         .join('')
     : '';
 
-  const hintLabel = snap.hints > 0 ? `💡 ×${snap.hints}` : `💡 ${HINT_COST}ш`;
+  const hintLabel = snap.hints > 0 ? `💡 ×${snap.hints}` : `💡 ${HINT_COST} 💎`;
   const comboBadge = snap.cleanStreak >= 2 ? `<span class="combo-badge">🔥 ×${snap.cleanMultiplier.toFixed(1)}</span>` : '';
   const deltaBadge = snap.lastScoreEvent
     ? `<span class="score-delta ${snap.lastScoreEvent.delta >= 0 ? 'pos' : 'neg'}">${snap.lastScoreEvent.delta >= 0 ? '+' : '−'}${Math.abs(snap.lastScoreEvent.delta)}</span>`
@@ -1501,7 +1565,7 @@ function renderGameHUD(snap: GameSnapshot): void {
         snap.wordCelebration
           ? `<div class="celebration-banner">
               <strong>✦ ${snap.wordCelebration.en} ✦</strong>
-              <span>${snap.wordCelebration.ua} · +${snap.wordCelebration.bonus} ⚙${snap.wordCelebration.perfectOrder ? ' · Точний порядок +50!' : ''}${snap.wordCelebration.mult > 1 ? ` (×${snap.wordCelebration.mult.toFixed(1)})` : ''}${isBlitz ? ' · +4с' : ''}</span>
+              <span>${snap.wordCelebration.ua} · +${snap.wordCelebration.bonus} 💎${snap.wordCelebration.perfectOrder ? ' · Точний порядок +50!' : ''}${snap.wordCelebration.mult > 1 ? ` (×${snap.wordCelebration.mult.toFixed(1)})` : ''}${(snap.wordCelebration.speedMult ?? 1) > 1 ? ` <span class="speed-badge">⚡ ×${snap.wordCelebration.speedMult!.toFixed(1)}</span>` : ''}${isBlitz ? ' · +4с' : ''}</span>
             </div>`
           : ''
       }
@@ -1519,7 +1583,11 @@ function renderGameHUD(snap: GameSnapshot): void {
     const it = snap.buffer[i];
     sockets.push(it ? `<span class="buffer-socket filled ${it.isDigraph ? 'digraph' : ''} ${it.isDiacritic ? 'diacritic' : ''}">${it.token}</span>` : '<span class="buffer-socket"></span>');
   }
-  elBufferRack.innerHTML = `<span class="buffer-label">Буфер ${snap.buffer.length}/${snap.maxBufferSlots}</span>${sockets.join('')}`;
+  elBufferRack.classList.toggle('overheated', snap.overheatSeconds > 0);
+  const bufferLabelText = snap.overheatSeconds > 0
+    ? `🔥 ПЕРЕГРІВ (${snap.overheatSeconds}с)`
+    : `Буфер ${snap.buffer.length}/${snap.maxBufferSlots}`;
+  elBufferRack.innerHTML = `<span class="buffer-label">${bufferLabelText}</span>${sockets.join('')}`;
 
   const activeHintWord = snap.words[snap.activeWordIndex]?.word;
   const curWordId = activeHintWord?.id ?? null;
@@ -1558,7 +1626,7 @@ function renderGameHUD(snap: GameSnapshot): void {
     const c = snap.boosters[k];
     const armed = k === 'hammer' && snap.hammerArmed;
     return `<button id="btn-booster-${k}" class="booster-btn ${armed ? 'armed' : ''}" data-booster="${k}" title="${BOOSTER_META[k].shortDesc}">
-      ${icons[k]}<span class="booster-name">${BOOSTER_META[k].name}</span><span class="booster-sub">${c > 0 ? `×${c}` : `${BOOSTER_COST[k]} ш.`}</span>
+      ${icons[k]}<span class="booster-name">${BOOSTER_META[k].name}</span><span class="booster-sub">${c > 0 ? `×${c}` : `${BOOSTER_COST[k]} 💎`}</span>
     </button>`;
   }).join('');
   elBoosterDock.querySelectorAll<HTMLButtonElement>('[data-booster]').forEach((b) => {
@@ -1574,6 +1642,7 @@ function renderGameHUD(snap: GameSnapshot): void {
 function openPauseModal(): void {
   pauseOpen = true;
   settingsOpen = false;
+  streakOpen = false;
   tutorialOpen = false;
   gameController.setPaused(true);
   renderPauseModal();
@@ -1640,6 +1709,7 @@ function openSettingsModal(fromPause: boolean): void {
   settingsReturnToPause = fromPause;
   pauseOpen = false;
   languageOpen = false;
+  streakOpen = false;
   resetArmed = false;
   backupNotice = '';
   renderSettingsModal();
@@ -1655,6 +1725,8 @@ function applyLoadedBackup(loaded: SaveState): void {
   document.documentElement.dataset.theme = save.theme;
   syncSnow();
   gameController.refreshSkins();
+  gameController.setRelaxedMode(save.relaxedMode);
+  gameController.setTiltGravityEnabled(save.tiltGravity);
   activeChapterIdx = Math.max(0, Math.min(4, Math.floor((save.highestUnlockedLevel - 1) / 10)));
   wordleState = null;
   trainerState = null;
@@ -1708,6 +1780,14 @@ function renderSettingsModal(): void {
       <div class="setting-row">
         <span>Вібрація (Haptics)</span>
         <button id="s-haptics" class="secondary-btn" style="padding:5px 11px;font-size:12px;">${save.hapticsEnabled ? 'Увімк.' : 'Вимк.'}</button>
+      </div>
+      <div class="setting-row">
+        <span>⏱ Таймер і бонус швидкості</span>
+        <button id="s-relaxed" class="secondary-btn" style="padding:5px 11px;font-size:12px;">${save.relaxedMode ? 'Спокійний' : 'Увімк.'}</button>
+      </div>
+      <div class="setting-row">
+        <span>📱 Нахил телефона (фізика)</span>
+        <button id="s-tilt" class="secondary-btn" style="padding:5px 11px;font-size:12px;">${save.tiltGravity ? 'Увімк.' : 'Вимк.'}</button>
       </div>
 
       <div>
@@ -1787,6 +1867,38 @@ function renderSettingsModal(): void {
   document.getElementById('s-music')!.onclick = toggleMusic;
   document.getElementById('s-sound')!.onclick = toggleSound;
   document.getElementById('s-haptics')!.onclick = toggleHaptics;
+  document.getElementById('s-relaxed')!.onclick = () => {
+    gameController.setRelaxedMode(!save.relaxedMode);
+    sfx.playWordleKey();
+    haptics.light();
+    refreshCurrentView();
+    renderSettingsModal();
+  };
+  document.getElementById('s-tilt')!.onclick = async () => {
+    const next = !save.tiltGravity;
+    if (next && typeof DeviceOrientationEvent !== 'undefined') {
+      const devOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+      if (typeof devOri.requestPermission === 'function') {
+        try {
+          const perm = await devOri.requestPermission();
+          if (perm !== 'granted') {
+            backupNotice = 'Дозвіл на датчик нахилу не надано.';
+            renderSettingsModal();
+            return;
+          }
+        } catch {
+          backupNotice = 'Не вдалося запросити дозвіл на датчик нахилу.';
+          renderSettingsModal();
+          return;
+        }
+      }
+    }
+    gameController.setTiltGravityEnabled(next);
+    sfx.playWordleKey();
+    haptics.light();
+    refreshCurrentView();
+    renderSettingsModal();
+  };
   document.getElementById('s-open-rules')!.onclick = () => showScreen('rules');
 
   const volSlider = document.getElementById('s-vol-slider') as HTMLInputElement;
@@ -1905,6 +2017,8 @@ function renderSettingsModal(): void {
     document.documentElement.dataset.theme = save.theme;
     syncSnow();
     gameController.refreshSkins();
+    gameController.setRelaxedMode(save.relaxedMode);
+    gameController.setTiltGravityEnabled(save.tiltGravity);
     activeChapterIdx = 0;
     wordleState = null;
     trainerState = null;
@@ -1939,7 +2053,7 @@ function renderFailModal(kind: 'buffer' | 'steam', snap: GameSnapshot): void {
         <h2 class="modal-title">Паровий вибух!</h2>
         <p class="modal-sub">Тиск у клавіші-манометрі перевищив норму.</p>
         <div class="modal-actions">
-          ${snap.gears >= 50 ? '<button id="r-steam" class="brass-btn">Скинути пару (50 ш.)</button>' : ''}
+          ${snap.gears >= 50 ? '<button id="r-steam" class="brass-btn">Скинути пару (50 💎)</button>' : ''}
           <div class="modal-actions-row"><button id="f-menu" class="secondary-btn">До меню</button><button id="f-retry" class="brass-btn">Ще раз</button></div>
         </div>
       </div></div>`;
@@ -1955,7 +2069,7 @@ function renderBlitzOverModal(): void {
   elModalRoot.innerHTML = `
     <div id="modal-blitz-over" class="modal-backdrop"><div class="modal-card">
       <h2 class="modal-title">⚡ Час вичерпано!</h2>
-      <p class="modal-sub">${st.isNewRecord ? 'Новий рекорд Бліц-друкарні!' : `Найкращий результат: ${save.blitzBestScore} очок`} · +${st.gearsEarned} ⚙</p>
+      <p class="modal-sub">${st.isNewRecord ? 'Новий рекорд Бліц-друкарні!' : `Найкращий результат: ${save.blitzBestScore} очок`} · +${st.gearsEarned} 💎</p>
       <div class="victory-stats">
         <div class="victory-stat"><strong>${st.blitzWords}</strong><span>Слів</span></div>
         <div class="victory-stat"><strong>${st.blitzWaves}</strong><span>Хвиль</span></div>
@@ -1973,6 +2087,13 @@ function renderBlitzOverModal(): void {
 
 function startEndOfLevelQuiz(prepared: PreparedLevel, stats: RunStats): void {
   const lang = prepared.lang ?? save.lang;
+  const contexts: Record<string, ContextPair> = {};
+  const usedIds = new Set<string>();
+  for (const w of prepared.words) {
+    const pair = getWordContextPair(w, true, { excludeTemplateIds: usedIds });
+    contexts[w.id] = pair;
+    if (pair.templateId) usedIds.add(pair.templateId);
+  }
   quizState = {
     prepared,
     stats,
@@ -1982,6 +2103,7 @@ function startEndOfLevelQuiz(prepared: PreparedLevel, stats: RunStats): void {
     selectedOption: null,
     correctCount: 0,
     quizBonusGears: 0,
+    contexts,
   };
   renderQuizModal();
 }
@@ -1992,7 +2114,8 @@ function renderQuizModal(): void {
   const lang = quizState.prepared.lang ?? save.lang;
   const langMeta = LANG_META[lang];
   const answered = quizState.selectedOption !== null;
-  const ctxPair = getWordContextPair(word, !answered);
+  const baseCtx = quizState.contexts[word.id] ?? getWordContextPair(word, true);
+  const ctxPair = answered ? fillContextPair(baseCtx, word) : baseCtx;
   const dots = quizState.results.map((r, i) => `<span class="quiz-dot ${i === quizState!.index && r === null ? 'active' : r === true ? 'ok' : r === false ? 'err' : ''}"></span>`).join('');
   elModalRoot.innerHTML = `
     <div id="modal-quiz" class="modal-backdrop"><div class="modal-card">
@@ -2054,7 +2177,8 @@ function renderQuizModal(): void {
       const bp = quizState.prepared.blueprint;
       const rt = quizState.prepared.runType;
       const earnedHint = quizState.correctCount === quizState.prepared.words.length;
-      const starsEarned = computeLevelStars(quizState.stats, quizState.correctCount, quizState.prepared.words.length);
+      const speedParSec = quizState.prepared.words.length * 18;
+      const starsEarned = computeLevelStars(quizState.stats, quizState.correctCount, quizState.prepared.words.length, speedParSec);
       if (earnedHint) {
         save.hints += 1;
         save.perfectQuizCount += 1;
@@ -2065,6 +2189,7 @@ function renderQuizModal(): void {
       let adventRewardLabel = '';
       let unlockedSkins: string[] = [];
       let expertId: number | undefined;
+      let isNewBestTime = false;
 
       if (rt === 'daily') {
         const dk = quizState.prepared.dailyDateKey ?? getLocalDateKey();
@@ -2082,14 +2207,14 @@ function renderQuizModal(): void {
         adventRewardLabel = grantAdventDoorRewards(quizState.prepared.adventDay);
       } else if (rt === 'expert') {
         expertId = bp.id - 5000;
-        markExpertLevelCleared(save, expertId, starsEarned);
+        isNewBestTime = markExpertLevelCleared(save, expertId, starsEarned, quizState.stats.elapsedSec);
         unlockedSkins = syncExpertSkinUnlocks(save);
         persistSave(save);
       } else if (rt === 'review') {
         save.reviewsCompleted += 1;
         persistSave(save);
       } else {
-        markLevelCleared(save, bp.id, starsEarned);
+        isNewBestTime = markLevelCleared(save, bp.id, starsEarned, quizState.stats.elapsedSec);
         syncSnow();
       }
 
@@ -2113,6 +2238,8 @@ function renderQuizModal(): void {
         levelScore: quizState.stats.levelScore,
         orderBonusTotal: quizState.stats.orderBonusTotal,
         orderPenaltyTotal: quizState.stats.orderPenaltyTotal,
+        elapsedSec: quizState.stats.elapsedSec,
+        isNewBestTime,
         dailyStreak: save.dailyStreak,
         dailyBonusAdded,
         adventRewardLabel,
@@ -2148,8 +2275,9 @@ function renderVictoryModal(): void {
             : 'Стінку очищено!';
 
   const subParts: string[] = [isDaily ? `${v.levelTitle} · Серія: 🔥 ${v.dailyStreak}` : v.levelTitle];
+  if (v.elapsedSec > 0) subParts.push(`⏱ ${formatClock(v.elapsedSec)}${v.isNewBestTime ? ' 🏆' : ''}`);
   if (v.xpGained > 0) subParts.push(`+${v.xpGained} XP`);
-  if (v.goalJustCompleted) subParts.push('Ціль дня! +25 ⚙');
+  if (v.goalJustCompleted) subParts.push('Ціль дня! +25 💎');
   if (v.earnedHint) subParts.push('100% тест: +1 💡');
   if (v.dailyBonusAdded) subParts.push('Нагорода дня: +1 💡, +1 Магніт');
   if (v.adventRewardLabel) subParts.push(`Подарунок: ${v.adventRewardLabel}`);
@@ -2166,7 +2294,7 @@ function renderVictoryModal(): void {
       <p class="modal-sub">${subParts.join(' · ')}</p>
       <div class="victory-stats">
         <div class="victory-stat"><strong>${v.levelScore}</strong><span>Бали</span></div>
-        <div class="victory-stat"><strong>+${v.levelGears + v.quizBonus}</strong><span>Шестерні</span></div>
+        <div class="victory-stat"><strong>+${v.levelGears + v.quizBonus}</strong><span>Рубіни 💎</span></div>
         <div class="victory-stat"><strong>${v.quizCorrect}/${v.quizTotal}</strong><span>Тест</span></div>
       </div>
       <div style="text-align:center;font-size:11.5px;color:var(--text-muted);">
@@ -2228,6 +2356,7 @@ function renderDictionary(): void {
 
   const maxShow = 250;
   const shownList = listToRender.slice(0, maxShow);
+  const usedDictTemplateIds = new Set<string>();
 
   elDict.innerHTML = `
     <div class="screen-header">
@@ -2267,10 +2396,13 @@ function renderDictionary(): void {
                 const stageLabel = MASTERY_STAGE_LABELS[mastery] ?? 'Нове';
                 const dueNow = isUnlocked && entryObj ? isEntryDueForReview(entryObj) : false;
                 const srsNote = isUnlocked && entryObj ? (dueNow ? '🔁 Повторити' : formatNextReviewShort(entryObj)) : '';
+                if (usedDictTemplateIds.size >= 8) usedDictTemplateIds.clear();
                 const ctxPair = getWordContextPair(
                   { id: item.wordId, en: item.en, ua: item.ua, track: item.track, lang: item.lang ?? save.lang, article },
                   false,
+                  { excludeTemplateIds: usedDictTemplateIds },
                 );
+                if (ctxPair.templateId) usedDictTemplateIds.add(ctxPair.templateId);
                 return `<div class="dict-row ${isUnlocked ? '' : 'locked-row'}">
                   <div style="min-width:0;">
                     <div class="dict-word-en">${item.en}${article ? ` <span class="grammar-tag">${article}</span>` : ''}</div>
@@ -2339,7 +2471,7 @@ function renderMiniGame(): void {
     <div class="screen-header">
       <button id="btn-mini-back" class="icon-btn">${ICONS.back}</button>
       <h1 class="screen-title">З'єднай пари ${LANG_META[save.lang].flag}</h1>
-      <span class="gear-badge">${ICONS.gear}<span>${save.gears}</span></span>
+      <span class="gear-badge ruby-badge">${ICONS.ruby}<span>${save.gears}</span></span>
     </div>
     <div class="brass-panel minigame-stats"><span>Знайдено: <strong>${mg.matchedCount}/${mg.totalPairs}</strong></span><span>Комбо: <strong>×${Math.max(1, mg.combo)}</strong></span></div>
     ${mg.isPracticeDeck ? `<div class="brass-panel" style="font-size:12.5px;color:var(--text-muted);line-height:1.4;">У твоєму словнику поки ${cnt} з 4 слів для власного набору — увімкнено стартову практику. Пройди ще ${cnt === 0 ? 'перший рівень' : 'один рівень'}!</div>` : ''}
@@ -2349,7 +2481,7 @@ function renderMiniGame(): void {
     </div>
     ${mg.completed ? `<div class="brass-panel" style="text-align:center;display:flex;flex-direction:column;gap:9px;">
       <strong style="font-family:var(--font-display);font-size:21px;color:var(--brass-bright);">Усі пари з'єднано!</strong>
-      <span style="font-size:13px;color:var(--text-muted);">Комбо: ×${Math.max(1, mg.bestCombo)} · +${mg.rewardGears} шестерень · +10 XP</span>
+      <span style="font-size:13px;color:var(--text-muted);">Комбо: ×${Math.max(1, mg.bestCombo)} · +${mg.rewardGears} 💎 · +10 XP</span>
       <div class="modal-actions-row"><button id="btn-mini-again" class="brass-btn">Ще раунд</button><button id="btn-mini-home" class="secondary-btn">До меню</button></div>
     </div>` : ''}
   `;

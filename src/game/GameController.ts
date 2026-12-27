@@ -23,7 +23,7 @@ import {
   type VocabTrack,
   type VocabWord,
 } from '../data/types';
-import { getWordContextPair } from '../data/contextSentences';
+import { getWordContextPair, type ContextPair } from '../data/contextSentences';
 import {
   getAdventDoorBlueprint,
   getBlitzWaveBlueprint,
@@ -103,11 +103,23 @@ export interface GameSnapshot {
   orderStreak: number;
   lastScoreEvent: ScoreEvent | null;
   activeMechanics: string[];
+  elapsedSec: number;
+  relaxedMode: boolean;
+  overheatSeconds: number;
+  tiltGravity: boolean;
   blitzTimeLeft: number;
   blitzScore: number;
   blitzWords: number;
   blitzWave: number;
-  wordCelebration: { en: string; ua: string; bonus: number; mult: number; perfectOrder?: boolean } | null;
+  wordCelebration: {
+    en: string;
+    ua: string;
+    bonus: number;
+    mult: number;
+    perfectOrder?: boolean;
+    speedMult?: number;
+    wordTimeSec?: number;
+  } | null;
   gears: number;
   hints: number;
   boosters: Record<BoosterType, number>;
@@ -148,7 +160,16 @@ export class GameController {
   private hoveredScrewIndex: number | null = null;
 
   private toast: { text: string; tone: 'neutral' | 'warn' | 'good'; until: number } | null = null;
-  private wordCelebration: { en: string; ua: string; bonus: number; mult: number; perfectOrder?: boolean; until: number } | null = null;
+  private wordCelebration: {
+    en: string;
+    ua: string;
+    bonus: number;
+    mult: number;
+    perfectOrder?: boolean;
+    speedMult?: number;
+    wordTimeSec?: number;
+    until: number;
+  } | null = null;
   private status: GameSnapshot['status'] = 'playing';
   private paused = false;
   private bufferStuckSince: number | null = null;
@@ -164,6 +185,18 @@ export class GameController {
   private wordOrderMistakes = 0;
   private lastScoreEvent: { delta: number; reason: string; seq: number; until: number } | null = null;
   private scoreEventSeq = 0;
+
+  // v3.6.0 QOL: unique per-level contexts, anti-spam overheat, timer & tilt physics
+  private levelContextMap = new Map<string, ContextPair>();
+  private lastScrewTapAt = 0;
+  private recentMistakeTimestamps: number[] = [];
+  private overheatTimer = 0;
+  private consecutiveBufferMistakes = 0;
+  private wordStartedAtSec = 0;
+  private lastElapsedWholeSec = 0;
+  private lastPlankNudgeAt = 0;
+  private tiltX = 0;
+  private tiltY = 1;
 
   private movesCount = 0;
   private elapsedSec = 0;
@@ -189,6 +222,7 @@ export class GameController {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerleave', this.handlePointerLeave);
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('deviceorientation', this.handleDeviceOrientation);
   }
 
   public destroy(): void {
@@ -197,16 +231,29 @@ export class GameController {
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('deviceorientation', this.handleDeviceOrientation);
   }
 
   private handleResize = (): void => {
     this.renderer.resize(this.canvas);
   };
 
+  private handleDeviceOrientation = (ev: DeviceOrientationEvent): void => {
+    if (!this.save.tiltGravity || !this.board || this.paused) return;
+    if (ev.gamma === null || ev.beta === null) return;
+    const rawX = Math.max(-1, Math.min(1, ev.gamma / 40));
+    const rawY = Math.max(0.55, Math.min(1.1, (ev.beta + 15) / 70));
+    this.tiltX = this.tiltX * 0.78 + rawX * 0.22;
+    this.tiltY = this.tiltY * 0.78 + rawY * 0.22;
+    this.board.setGravityTilt(this.tiltX, this.tiltY);
+  };
+
   private resetRunMetrics(): void {
     this.paused = false;
     this.movesCount = 0;
     this.elapsedSec = 0;
+    this.wordStartedAtSec = 0;
+    this.lastElapsedWholeSec = 0;
     this.cleanStreak = 0;
     this.wordBufferMistakes = 0;
     this.levelScore = 0;
@@ -215,6 +262,11 @@ export class GameController {
     this.orderStreak = 0;
     this.wordOrderMistakes = 0;
     this.lastScoreEvent = null;
+    this.lastScrewTapAt = 0;
+    this.recentMistakeTimestamps = [];
+    this.overheatTimer = 0;
+    this.consecutiveBufferMistakes = 0;
+    this.lastPlankNudgeAt = 0;
   }
 
   public startLevel(levelId: number, track: VocabTrack, mode: GameMode, difficulty: DifficultyId): void {
@@ -371,6 +423,14 @@ export class GameController {
     this.bufferStuckSince = null;
     this.usedRescue = false;
     this.clearedDispatched = false;
+    this.wordStartedAtSec = this.elapsedSec;
+    this.levelContextMap.clear();
+    const usedTemplateIds = new Set<string>();
+    for (const w of prepared.words) {
+      const ctx = getWordContextPair(w, true, { excludeTemplateIds: usedTemplateIds });
+      if (ctx.templateId) usedTemplateIds.add(ctx.templateId);
+      this.levelContextMap.set(w.id, ctx);
+    }
 
     this.board = new PhysicsBoard(prepared, {
       onGlassShatter: (x, y) => {
@@ -393,6 +453,11 @@ export class GameController {
         sfx.playPlankClink(intensity);
       },
     });
+    if (!this.save.tiltGravity) {
+      this.tiltX = 0;
+      this.tiltY = 1;
+      this.board.setGravityTilt(0, 1);
+    }
 
     this.renderer.resize(this.canvas);
     this.emitSnapshot();
@@ -408,6 +473,23 @@ export class GameController {
 
   public setMode(mode: GameMode): void {
     this.save.mode = mode;
+    persistSave(this.save);
+    this.emitSnapshot();
+  }
+
+  public setRelaxedMode(enabled: boolean): void {
+    this.save.relaxedMode = enabled;
+    persistSave(this.save);
+    this.emitSnapshot();
+  }
+
+  public setTiltGravityEnabled(enabled: boolean): void {
+    this.save.tiltGravity = enabled;
+    if (!enabled) {
+      this.tiltX = 0;
+      this.tiltY = 1;
+      this.board?.setGravityTilt(0, 1);
+    }
     persistSave(this.save);
     this.emitSnapshot();
   }
@@ -507,6 +589,20 @@ export class GameController {
         this.callbacks.onBlitzOver(this.makeStats());
         return;
       }
+    }
+
+    if (this.status === 'playing' && this.runType !== 'blitz' && !this.save.relaxedMode) {
+      const wholeElapsed = Math.floor(this.elapsedSec);
+      if (wholeElapsed !== this.lastElapsedWholeSec) {
+        this.lastElapsedWholeSec = wholeElapsed;
+        needsEmit = true;
+      }
+    }
+
+    if (this.overheatTimer > 0) {
+      const prevOh = Math.ceil(this.overheatTimer);
+      this.overheatTimer = Math.max(0, this.overheatTimer - dt);
+      if (Math.ceil(this.overheatTimer) !== prevOh) needsEmit = true;
     }
 
     if (this.magnifierTimer > 0) {
@@ -678,23 +774,78 @@ export class GameController {
       return;
     }
     const screw = this.board.hitTestScrew(pt.x, pt.y);
-    if (!screw) return;
+    if (!screw) {
+      const plank = this.board.hitTestPlank(pt.x, pt.y);
+      const now = performance.now();
+      if (plank && now - this.lastPlankNudgeAt >= 320) {
+        const res = this.board.nudgePlank(plank.id, pt.x, pt.y);
+        this.lastPlankNudgeAt = now;
+        if (res.nudged) {
+          sfx.playPlankClink(0.65);
+          haptics.light();
+          this.spawnBurst(pt.x, pt.y, 7, '#f0d592', 'spark');
+        } else if (res.lockedByScrews) {
+          sfx.playPlankClink(0.22);
+        }
+      }
+      return;
+    }
     this.tryUnscrew(screw, false);
   };
+
+  private recordPotentialSpamTap(now: number): boolean {
+    this.recentMistakeTimestamps.push(now);
+    const cutoff = now - 2200;
+    while (this.recentMistakeTimestamps.length > 0 && this.recentMistakeTimestamps[0] < cutoff) {
+      this.recentMistakeTimestamps.shift();
+    }
+    if (this.recentMistakeTimestamps.length >= 3) {
+      this.overheatTimer = 1.6;
+      this.recentMistakeTimestamps = [];
+      sfx.playBlocked();
+      haptics.blocked();
+      this.callbacks.onBufferShake();
+      this.spawnBurst(BOARD_WIDTH * 0.5, 64, 14, '#f0dfd0', 'steam');
+      this.showToast('🔥 Перегрів від спаму! Обирай літери уважно (1.6с)', 'warn', 2.0);
+      return true;
+    }
+    return false;
+  }
 
   private tryUnscrew(screw: ActiveScrew, bypassRestrictions: boolean): void {
     if (!this.board || this.status !== 'playing') return;
 
+    const nowMs = performance.now();
     if (!bypassRestrictions) {
+      if (this.overheatTimer > 0) {
+        screw.shakeTimer = 0.35;
+        sfx.playBlocked();
+        haptics.blocked();
+        this.showToast('🔥 Перегрів механізму! Зачекай мить…', 'warn', 1.4);
+        this.emitSnapshot();
+        return;
+      }
+      if (nowMs - this.lastScrewTapAt < 260) return;
+      this.lastScrewTapAt = nowMs;
+
       if (screw.covered) {
         screw.shakeTimer = 0.35;
+        let canNudge = false;
         if (screw.blockingPlankId) {
           const bp = this.board.findPlankById(screw.blockingPlankId);
-          if (bp) bp.highlightTimer = 0.85;
+          if (bp) {
+            bp.highlightTimer = 0.85;
+            const activePins = bp.holes.filter((h) => !this.board!.screws[h.screwIndex].removed).length;
+            canNudge = activePins <= 1;
+          }
         }
         sfx.playBlocked();
         haptics.blocked();
-        this.showToast('Перекрито верхньою пластиною', 'warn', 1.9);
+        this.showToast(
+          canNudge ? 'Перекрито — натисни на пластину, щоб відсунути!' : 'Перекрито верхньою пластиною',
+          'warn',
+          2.0,
+        );
         this.emitSnapshot();
         return;
       }
@@ -781,6 +932,7 @@ export class GameController {
     const exploded = this.board.decrementSteamTimers(screw.def.index);
 
     if (matchSlotIdx !== -1 && activeWord) {
+      this.consecutiveBufferMistakes = 0;
       if (isExactOrderMatch) {
         this.orderStreak += 1;
         if (this.orderStreak > this.save.bestOrderStreak) this.save.bestOrderStreak = this.orderStreak;
@@ -801,7 +953,10 @@ export class GameController {
         sfx.playOrderPenalty();
         haptics.blocked();
         this.spawnBurst(screw.def.x, screw.def.y, 8, '#df6b52', 'spark');
-        this.showToast(`Не по порядку: −${penalty} оч. (очікувалась «${expectedTok}»)`, 'warn', 2.2);
+        const overheated = !bypassRestrictions && this.recordPotentialSpamTap(nowMs);
+        if (!overheated) {
+          this.showToast(`Не по порядку: −${penalty} оч. (очікувалась «${expectedTok}»)`, 'warn', 2.2);
+        }
       }
       this.flyingKeys.push({
         token: screw.def.token,
@@ -822,10 +977,19 @@ export class GameController {
       this.cleanStreak = 0;
       this.orderStreak = 0;
       this.wordBufferMistakes += 1;
-      this.recordScoreDelta(-SCORE_BUFFER_PENALTY, 'Буфер');
+      const bufPenalties = [SCORE_BUFFER_PENALTY, 15, 25];
+      const bufPenalty = bufPenalties[Math.min(2, this.consecutiveBufferMistakes)];
+      this.consecutiveBufferMistakes += 1;
+      this.recordScoreDelta(-bufPenalty, 'Буфер');
       sfx.playUnscrew(false);
       haptics.light();
       this.spawnBurst(screw.def.x, screw.def.y, 7, '#c7a474', 'spark');
+      if (!bypassRestrictions) {
+        const overheated = this.recordPotentialSpamTap(nowMs);
+        if (!overheated && bufPenalty > SCORE_BUFFER_PENALTY) {
+          this.showToast(`Зайва літера: −${bufPenalty} оч. (серія помилок)`, 'warn', 1.8);
+        }
+      }
       this.flyingKeys.push({
         token: screw.def.token,
         isDigraph: screw.def.isDigraph,
@@ -861,6 +1025,20 @@ export class GameController {
         }
         this.wordOrderMistakes = 0;
 
+        const wordTimeSec = Math.max(0.5, this.elapsedSec - this.wordStartedAtSec);
+        const slotCount = Math.max(1, current.slots.length);
+        const speedMult = this.save.relaxedMode
+          ? 1.0
+          : wordTimeSec <= slotCount * 1.6
+            ? 2.0
+            : wordTimeSec <= slotCount * 3.0
+              ? 1.5
+              : 1.0;
+        if (speedMult > 1) {
+          this.recordScoreDelta(Math.round(20 * speedMult), speedMult >= 2 ? 'Блискавка ×2.0' : 'Швидко ×1.5');
+        }
+        const speedBonus = speedMult >= 2 ? 4 : speedMult >= 1.5 ? 2 : 0;
+
         const wasCleanWord = this.wordBufferMistakes === 0;
         if (wasCleanWord) {
           this.cleanStreak += 1;
@@ -873,12 +1051,13 @@ export class GameController {
 
         const mult = getCleanComboMultiplier(this.cleanStreak);
         const orderGearBonus = perfectOrder ? (this.runType === 'expert' ? 10 : 5) : 0;
-        const bonus = Math.round((this.runType === 'blitz' ? 6 : WORD_COMPLETE_BONUS) * mult) + orderGearBonus;
+        const bonus =
+          Math.round((this.runType === 'blitz' ? 6 : WORD_COMPLETE_BONUS) * mult) + orderGearBonus + speedBonus;
         this.save.gears += bonus;
 
         if (this.runType === 'blitz') {
           this.blitzWords += 1;
-          this.blitzScore += Math.round(25 * mult) + (perfectOrder ? 20 : 0);
+          this.blitzScore += Math.round(25 * mult * speedMult) + (perfectOrder ? 20 : 0);
           this.blitzTimeLeft = Math.min(99, this.blitzTimeLeft + 4);
         }
 
@@ -892,9 +1071,12 @@ export class GameController {
           bonus,
           mult,
           perfectOrder,
+          speedMult,
+          wordTimeSec: Math.round(wordTimeSec * 10) / 10,
           until: performance.now() + 1850,
         };
         this.activeWordIndex += 1;
+        this.wordStartedAtSec = this.elapsedSec;
         this.bufferStuckSince = null;
         this.hintTargetScrewIndex = null;
         this.hintTimer = 0;
@@ -958,7 +1140,7 @@ export class GameController {
     if (this.save.hints > 0) this.save.hints -= 1;
     else if (this.save.gears >= HINT_COST) this.save.gears -= HINT_COST;
     else {
-      this.showToast(`Потрібно ${HINT_COST} шестерень для підказки!`, 'warn', 2.0);
+      this.showToast(`Потрібно ${HINT_COST} 💎 рубінів для підказки!`, 'warn', 2.0);
       this.emitSnapshot();
       return false;
     }
@@ -1024,7 +1206,7 @@ export class GameController {
         return true;
       }
       if (this.save.boosters.hammer <= 0 && this.save.gears < BOOSTER_COST.hammer) {
-        this.showToast(`Потрібно ${BOOSTER_COST.hammer} шестерень!`, 'warn', 1.9);
+        this.showToast(`Потрібно ${BOOSTER_COST.hammer} 💎 рубінів!`, 'warn', 1.9);
         this.emitSnapshot();
         return false;
       }
@@ -1049,7 +1231,7 @@ export class GameController {
     const cost = BOOSTER_COST[type];
     if (owned <= 0) {
       if (this.save.gears < cost) {
-        this.showToast(`Потрібно ${cost} шестерень!`, 'warn', 1.9);
+        this.showToast(`Потрібно ${cost} 💎 рубінів!`, 'warn', 1.9);
         this.emitSnapshot();
         return false;
       }
@@ -1090,7 +1272,7 @@ export class GameController {
   public rescueSteam(): boolean {
     if (this.status !== 'steam_fail' || !this.board) return false;
     if (this.save.gears < 50) {
-      this.showToast('Потрібно 50 шестерень для скидання пари.', 'warn', 2.0);
+      this.showToast('Потрібно 50 💎 рубінів для скидання пари.', 'warn', 2.0);
       this.emitSnapshot();
       return false;
     }
@@ -1169,9 +1351,10 @@ export class GameController {
       }
     }
     const activeWord = this.words[this.activeWordIndex];
+    const cachedHint = activeWord ? this.levelContextMap.get(activeWord.word.id) : undefined;
     const activeHintClue =
       activeWord && !activeWord.completed && activeWord.hintContextRevealed
-        ? { ...getWordContextPair(activeWord.word, true), wordUa: activeWord.word.ua }
+        ? { ...(cachedHint ?? getWordContextPair(activeWord.word, true)), wordUa: activeWord.word.ua }
         : null;
     return {
       levelId: bp?.id ?? 1,
@@ -1211,6 +1394,10 @@ export class GameController {
         ? { delta: this.lastScoreEvent.delta, reason: this.lastScoreEvent.reason, seq: this.lastScoreEvent.seq }
         : null,
       activeMechanics: Array.from(activeMechanicsSet),
+      elapsedSec: Math.floor(this.elapsedSec),
+      relaxedMode: this.save.relaxedMode,
+      overheatSeconds: Math.ceil(this.overheatTimer),
+      tiltGravity: this.save.tiltGravity,
       blitzTimeLeft: this.blitzTimeLeft,
       blitzScore: this.blitzScore,
       blitzWords: this.blitzWords,
@@ -1222,6 +1409,8 @@ export class GameController {
             bonus: this.wordCelebration.bonus,
             mult: this.wordCelebration.mult,
             perfectOrder: this.wordCelebration.perfectOrder,
+            speedMult: this.wordCelebration.speedMult,
+            wordTimeSec: this.wordCelebration.wordTimeSec,
           }
         : null,
       gears: this.save.gears,

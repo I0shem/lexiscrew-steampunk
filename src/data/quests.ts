@@ -157,7 +157,7 @@ export function claimQuestReward(
   cycle.claimedIds.push(q.id);
   save.questsClaimedTotal = (save.questsClaimedTotal ?? 0) + 1;
   save.gears += q.rewardGears;
-  const parts = [`+${q.rewardGears} ⚙`];
+  const parts = [`+${q.rewardGears} 💎`];
   if (q.rewardHints) {
     save.hints += q.rewardHints;
     parts.push(`+${q.rewardHints} 💡`);
@@ -193,7 +193,7 @@ export function claimQuestChest(
     save.gears += DAILY_CHEST_GEARS;
     save.hints += DAILY_CHEST_HINTS;
     persistSave(save);
-    return { ok: true, message: `Латунна скриня дня: +${DAILY_CHEST_GEARS} ⚙, +${DAILY_CHEST_HINTS} 💡!` };
+    return { ok: true, message: `Латунна скриня дня: +${DAILY_CHEST_GEARS} 💎, +${DAILY_CHEST_HINTS} 💡!` };
   }
 
   save.gears += WEEKLY_CHEST_GEARS;
@@ -202,7 +202,7 @@ export function claimQuestChest(
   persistSave(save);
   return {
     ok: true,
-    message: `Королівська скриня тижня: +${WEEKLY_CHEST_GEARS} ⚙, +${WEEKLY_CHEST_HINTS} 💡, +1 ${BOOSTER_META[WEEKLY_CHEST_BOOSTER].name}!`,
+    message: `Королівська скриня тижня: +${WEEKLY_CHEST_GEARS} 💎, +${WEEKLY_CHEST_HINTS} 💡, +1 ${BOOSTER_META[WEEKLY_CHEST_BOOSTER].name}!`,
   };
 }
 

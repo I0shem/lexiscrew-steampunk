@@ -3,6 +3,8 @@ import type { VocabTrack, VocabWord } from './types';
 export interface ContextPair {
   en: string;
   ua: string;
+  templateId?: string;
+  isCurated?: boolean;
 }
 
 const VERBS = new Set([
@@ -116,6 +118,194 @@ const OVERRIDES: Record<string, ContextPair> = {
   HEARTH: {
     en: 'Neighbors gathered beside the glowing ____.',
     ua: 'Сусіди зібралися біля теплого домашнього вогнища — ____.',
+  },
+  SACKS: {
+    en: 'Santa loaded the wooden sleigh with heavy ____ full of toys.',
+    ua: 'Санта завантажив у деревʼяні сани важкі ____, повні іграшок.',
+  },
+  PUDDING: {
+    en: 'After dinner, they served a warm plum ____ with cream.',
+    ua: 'Після вечері до столу подали теплий сливовий ____ із вершками.',
+  },
+  SCARF: {
+    en: 'She wrapped a knitted wool ____ tightly around her neck.',
+    ua: 'Вона щільно обгорнула шию вʼязаним вовняним ____.',
+  },
+  WREATH: {
+    en: 'An evergreen ____ with red berries hung on the front door.',
+    ua: 'На вхідних дверях висів вічнозелений ____ із червоними ягодами.',
+  },
+  STOCKING: {
+    en: 'Small candies waited inside the red knitted ____ by the chimney.',
+    ua: 'Біля каміна в червоній вʼязаній ____ чекали дрібні солодощі.',
+  },
+  REINDEER: {
+    en: 'A strong ____ pulled the sleigh across the snowy valley.',
+    ua: 'Дужий ____ тягнув сани через засніжену долину.',
+  },
+  COOKIE: {
+    en: 'They left a milk glass and a ginger ____ on a plate.',
+    ua: 'На тарілці залишили склянку молока й імбирне ____.',
+  },
+  FROST: {
+    en: 'Morning ____ painted silver ferns across the cold windowpane.',
+    ua: 'Ранковий ____ намалював сріблясті візерунки на холодній шибці.',
+  },
+  GLOVE: {
+    en: 'He dropped one leather ____ while shoveling fresh powder.',
+    ua: 'Він упустив одну шкіряну ____, розчищаючи свіжий сніг.',
+  },
+  MITTENS: {
+    en: 'Her warm red ____ kept every finger cozy during sledding.',
+    ua: 'Теплі червоні ____ зігрівали пальці під час катання на санках.',
+  },
+  MITTEN: {
+    en: 'One striped wool ____ was found resting under the bench.',
+    ua: 'Одна смугаста вовняна ____ знайшлася під лавою.',
+  },
+  ANGEL: {
+    en: 'A tiny porcelain ____ watched quietly from the highest pine bough.',
+    ua: 'Крихітний порцеляновий ____ тихо сяяв на верхній гілці.',
+  },
+  HOLLY: {
+    en: 'Glossy green ____ leaves framed the silver candlestick.',
+    ua: 'Блискуче листя ____ обрамляло срібний свічник.',
+  },
+  BAUBLE: {
+    en: 'A painted glass ____ reflected every light on the fir tree.',
+    ua: 'Розписана скляна ____ відбивала всі вогники на ялинці.',
+  },
+  GINGER: {
+    en: 'Freshly grated ____ gave the winter biscuits a warm kick.',
+    ua: 'Свіжотертий ____ додав зимовому печиву пряної теплоти.',
+  },
+  MISTLETOE: {
+    en: 'Friends smiled beneath the hanging sprig of ____.',
+    ua: 'Друзі усміхалися під підвішеною гілочкою ____.',
+  },
+  COCOA: {
+    en: 'After skating, we poured steaming cups of sweet ____.',
+    ua: 'Після ковзанки ми налили гарячі чашки солодкого ____.',
+  },
+  CHIMNEY: {
+    en: 'Thin wood smoke drifted gently out of the brick ____.',
+    ua: 'Тонкий димок тихо піднімався із цегляного ____.',
+  },
+  SNOWMAN: {
+    en: 'The kids crowned their plump ____ with an old felt hat.',
+    ua: 'Діти вдягли на кумедного ____ старий фетровий капелюх.',
+  },
+  ICICLE: {
+    en: 'A crystal ____ sparkled along the edge of the snowy roof.',
+    ua: 'Край засніженого даху прикрасила кришталева ____.',
+  },
+  FIREPLACE: {
+    en: 'Oak logs crackled brightly inside the stone ____.',
+    ua: 'Дубові поліна весело тріскотіли у камʼяному ____.',
+  },
+  RIBBON: {
+    en: 'She tied a crimson satin ____ around the surprise parcel.',
+    ua: 'Вона завʼязала яскраво-червону атласну ____ на подарунку.',
+  },
+  LANTERN: {
+    en: 'A flickering brass ____ guided visitors along the garden path.',
+    ua: 'Мерехтливий латунний ____ освітлював гостям садову стежку.',
+  },
+  ELVES: {
+    en: 'Cheerful workshop ____ painted wooden trains late into the night.',
+    ua: 'Веселі ____ у майстерні допізна розфарбовували деревʼяні потяги.',
+  },
+  SANTA: {
+    en: 'Children wrote polite wish lists addressed to jolly ____.',
+    ua: 'Діти писали листи з побажаннями доброму ____.',
+  },
+  BOOTS: {
+    en: 'Heavy fur-lined ____ left deep prints down the lane.',
+    ua: 'Важкі зимові ____ залишали глибокі сліди на доріжці.',
+  },
+  PRESENTS: {
+    en: 'Brightly wrapped ____ piled neatly beneath the glowing spruce.',
+    ua: 'Під сяйливою ялинкою охайно лежали загорнуті ____.',
+  },
+  WINTER: {
+    en: 'Short sunny days and crisp evenings define a calm ____.',
+    ua: 'Короткі ясні дні й морозні вечори творять тиху ____.',
+  },
+  PINE: {
+    en: 'The hallway smelled fresh with cones and green ____.',
+    ua: 'У коридорі свіжо пахло шишками та зеленою ____.',
+  },
+  SILVER: {
+    en: 'Delicate ____ chains glinted between the warm fairy lights.',
+    ua: 'Тонкі ____ ланцюжки мерехтіли між теплими вогниками гірлянди.',
+  },
+  GOLDEN: {
+    en: 'A ____ hue lit up every brass bell at sunset.',
+    ua: 'На заході сонця ____ відблиск вкрив кожен латунний дзвіночок.',
+  },
+  FESTIVE: {
+    en: 'Bakery windows looked wonderfully ____ with paper stars.',
+    ua: 'Вітрини пекарні з паперовими зірками виглядали по-справжньому ____.',
+  },
+  FROZEN: {
+    en: 'Skaters glided safely across the ____ village pond.',
+    ua: 'Ковзанярі легко ковзали по ____ сільському ставку.',
+  },
+  COZY: {
+    en: 'Thick rugs and candlelight made the attic remarkably ____.',
+    ua: 'Щільні килими й свічки зробили кімнату надзвичайно ____.',
+  },
+  WARM: {
+    en: 'He stepped indoors to find a ____ bowl of soup waiting.',
+    ua: 'Зайшовши з морозу, він побачив миску ____ супу.',
+  },
+  SNOWFLAKE: {
+    en: 'A single lace-like ____ rested on her wool sleeve.',
+    ua: 'На її вовняному рукаві осіла мереживна ____.',
+  },
+  JINGLE: {
+    en: 'We heard the cheerful ____ of harness bells down the road.',
+    ua: 'Із дороги долинув веселий ____ дзвіночків на упряжі.',
+  },
+  EVERGREEN: {
+    en: 'Even in January, the ____ branches stayed deep emerald.',
+    ua: 'Навіть у січні ____ гілки лишалися смарагдово-зеленими.',
+  },
+  COTTAGE: {
+    en: 'Light glowed from every window of the snowy wooden ____.',
+    ua: 'Із вікон засніженого деревʼяного ____ лилося тепле світло.',
+  },
+  BLANKET: {
+    en: 'She pulled a plaid wool ____ over her knees to read.',
+    ua: 'Щоб читати в теплі, вона вкрилася картатою ____.',
+  },
+  FEAST: {
+    en: 'Relatives arrived early to help prepare the twelve-dish ____.',
+    ua: 'Родичі приїхали заздалегідь, щоб приготувати святковий ____.',
+  },
+  SPARKLE: {
+    en: 'Fresh crystals on the fence begin to ____ under moonlight.',
+    ua: 'Свіжі кристали на паркані починають ____ у місячному сяйві.',
+  },
+  TWINKLE: {
+    en: 'Tiny amber bulbs softly ____ behind the frosted glass.',
+    ua: 'Малі бурштинові лампочки тихо ____ за морозним склом.',
+  },
+  NUTCRACKER: {
+    en: 'A painted wooden ____ stood proudly beside the bookcase.',
+    ua: 'Біля книжкової шафи гордо стояв деревʼяний ____.',
+  },
+  CAROLS: {
+    en: 'Neighbors went door to door singing cheerful winter ____.',
+    ua: 'Сусіди ходили від хати до хати, співаючи радісні ____.',
+  },
+  PEARS: {
+    en: 'Sweet spiced ____ baked gently beside the cinnamon tray.',
+    ua: 'Поруч із корицею у печі повільно запікалися пряні ____.',
+  },
+  GIVER: {
+    en: 'A thoughtful ____ leaves a little note inside each parcel.',
+    ua: 'Уважний ____ залишає маленьку записку в кожному пакунку.',
   },
   // Steampunk & Core
   CLOCK: {
@@ -704,88 +894,245 @@ const OVERRIDES: Record<string, ContextPair> = {
   },
 };
 
-const TRACK_TEMPLATES: Record<VocabTrack, ContextPair> = {
-  A1: {
-    en: 'Look closely at the ____ in the sunlit workshop.',
-    ua: 'Поглянь уважно: у сонячній майстерні є «____».',
-  },
-  A2: {
-    en: 'During the afternoon walk, we noticed the ____.',
-    ua: 'Під час денної прогулянки ми помітили «____».',
-  },
-  B1: {
-    en: 'In daily conversation, people often mention the ____.',
-    ua: 'У повсякденній розмові люди часто згадують «____».',
-  },
-  B2: {
-    en: 'The detailed report clearly highlighted the ____.',
-    ua: 'У докладному звіті чітко відзначили поняття «____».',
-  },
-  C1: {
-    en: 'The keynote essay examined the subtle role of ____.',
-    ua: 'Головний нарис досліджував тонке значення поняття «____».',
-  },
-  XMAS: {
-    en: 'On Christmas Eve, the warm room was filled with ____.',
-    ua: 'У Святвечір затишна кімната наповнилась атмосферою «____».',
-  },
-  IT: {
-    en: 'The developer carefully configured the ____ before release.',
-    ua: 'Перед релізом розробник уважно налаштував «____».',
-  },
-  TRAVEL: {
-    en: 'Every traveler remembers seeing the ____ along the route.',
-    ua: 'Кожен мандрівник запамʼятовує на маршруті «____».',
-  },
-  SCIENCE: {
-    en: 'In the observatory notebook, she measured the ____ carefully.',
-    ua: 'У зошиті обсерваторії ретельно виміряли «____».',
-  },
-  BUSINESS: {
-    en: 'During the briefing, the team reviewed the ____ together.',
-    ua: 'На нараді команда разом переглянула «____».',
-  },
-  FOOD: {
-    en: 'The chef seasoned the fresh ____ right before serving.',
-    ua: 'Просто перед подачею кухар приготував «____».',
-  },
-  NATURE: {
-    en: 'At dawn, explorers spotted the ____ beyond the ridge.',
-    ua: 'На світанку за хребтом дослідники помітили «____».',
-  },
-  MEDICINE: {
-    en: 'In the clinic, the doctor explained the role of ____.',
-    ua: 'У клініці лікар детально пояснив значення «____».',
-  },
-  ART: {
-    en: 'At the museum exhibition, visitors admired the ____.',
-    ua: 'На музейній виставці відвідувачі милувалися «____».',
-  },
-  HISTORY: {
-    en: 'Chroniclers recorded the story of the ancient ____.',
-    ua: 'Літописці зберегли в хроніках оповідь про «____».',
-  },
-  EMOTIONS: {
-    en: 'Through every word of the letter shone genuine ____.',
-    ua: 'У кожному рядку листа відчувалось справжнє «____».',
-  },
-  SPORT: {
-    en: 'The crowd cheered as the arena focused on the ____.',
-    ua: 'Уся арена вибухнула оплесками: у центрі уваги «____».',
-  },
-  EXPERT: {
-    en: 'Her monograph explored the true nuance of ____.',
-    ua: 'У монографії розкрито глибокий відтінок поняття «____».',
-  },
+export interface ContextQueryOptions {
+  excludeTemplateIds?: ReadonlySet<string>;
+}
+
+const VERB_TEMPLATES_EN: ContextPair[] = [
+  { en: 'They chose to ____ with calm precision and skill.', ua: 'Вони вирішили діяти впевнено й майстерно: «____».' },
+  { en: 'Before nightfall, the team planned to ____ carefully.', ua: 'Перед заходом сонця команда вирішила ____ уважно.' },
+  { en: 'A true craftsman learns when to ____ without rushing.', ua: 'Справжній майстер знає, коли варто ____ без поспіху.' },
+  { en: 'Every morning gives us another chance to ____ better.', ua: 'Кожен ранок дає нам шанс ____ ще краще.' },
+  { en: 'It takes patience and steady practice to ____ well.', ua: 'Щоб добре ____, потрібні терпіння та практика.' },
+  { en: 'She asked her friend to ____ before making a decision.', ua: 'Вона попросила друга ____ перед рішенням.' },
+];
+
+const ADJ_TEMPLATES_EN: ContextPair[] = [
+  { en: 'Everyone remarked how genuinely ____ the moment felt.', ua: 'Усі відзначили, наскільки мить була «____».' },
+  { en: 'The guide described the old hall as remarkably ____.', ua: 'Гід описав стару залу як надзвичайно «____».' },
+  { en: 'Under the lantern light, the scene looked oddly ____.', ua: 'У світлі ліхтаря краєвид здавався доволі «____».' },
+  { en: 'Her tone stayed unexpectedly ____ throughout the talk.', ua: 'Упродовж розмови її тон лишався напрочуд «____».' },
+  { en: 'We paused to admire the ____ view from the balcony.', ua: 'Ми зупинилися помилуватися, який із балкона «____» вид.' },
+  { en: 'The vintage notebook had a distinctly ____ character.', ua: 'Старий записник мав виразно «____» характер.' },
+];
+
+const PLURAL_TEMPLATES_EN: ContextPair[] = [
+  { en: 'We carefully arranged the ____ across the wooden table.', ua: 'Ми охайно розклали на деревʼяному столі «____».' },
+  { en: 'Several ____ waited inside the leather travel satchel.', ua: 'У шкіряній сумці вже чекали «____».' },
+  { en: 'The collector sorted all the ____ by shape and age.', ua: 'Колекціонер розсортував усі «____» за формою й віком.' },
+  { en: 'Bright afternoon light fell across the ____ on the shelf.', ua: 'Яскраве світло впало на «____» на полиці.' },
+  { en: 'Few visitors noticed the tiny ____ near the doorway.', ua: 'Мало хто помітив біля входу «____».' },
+  { en: 'She packed extra ____ right before the winter trip.', ua: 'Перед поїздкою вона спакувала додаткові «____».' },
+];
+
+const TRACK_TEMPLATES: Record<VocabTrack, ContextPair[]> = {
+  A1: [
+    { en: 'Look closely at the ____ in the sunlit workshop.', ua: 'Поглянь уважно: у сонячній майстерні є «____».' },
+    { en: 'He placed a simple ____ beside the open notebook.', ua: 'Поруч із відкритим зошитом він поклав «____».' },
+    { en: 'Every student keeps a familiar ____ close at hand.', ua: 'Кожен учень тримає під рукою «____».' },
+    { en: 'My neighbor showed me a new ____ yesterday.', ua: 'Учора сусід показав мені «____».' },
+    { en: 'We spotted a neat ____ on the corner shelf.', ua: 'На кутовій полиці ми побачили «____».' },
+    { en: 'That small ____ makes the room feel complete.', ua: 'Ця дрібниця доповнює кімнату: «____».' },
+  ],
+  A2: [
+    { en: 'During the afternoon walk, we noticed the ____.', ua: 'Під час денної прогулянки ми помітили «____».' },
+    { en: 'Before leaving home, she checked the ____ twice.', ua: 'Перед виходом із дому вона двічі перевірила «____».' },
+    { en: 'On the market table lay an old ____.', ua: 'На ярмарковому столі лежало «____».' },
+    { en: 'Our cousin brought a useful ____ from the trip.', ua: 'Із поїздки родич привіз корисну річ: «____».' },
+    { en: 'At the café window, someone left a ____.', ua: 'Біля вікна кавʼярні хтось залишив «____».' },
+    { en: 'You can easily spot the ____ near the door.', ua: 'Біля дверей легко помітити «____».' },
+  ],
+  B1: [
+    { en: 'In daily conversation, people often mention the ____.', ua: 'У повсякденній розмові люди часто згадують «____».' },
+    { en: 'The workshop journal devoted a page to the ____.', ua: 'У журналі майстерні цілу сторінку присвятили «____».' },
+    { en: 'Over time, everyone learns the value of ____.', ua: 'З часом кожен усвідомлює цінність «____».' },
+    { en: 'A brief note reminded the crew about the ____.', ua: 'Коротка записка нагадала команді про «____».' },
+    { en: 'Her latest project focuses directly on the ____.', ua: 'Її новий проєкт безпосередньо стосується «____».' },
+    { en: 'They paused the meeting to discuss the ____.', ua: 'Зустріч призупинили, щоб обговорити «____».' },
+  ],
+  B2: [
+    { en: 'The detailed report clearly highlighted the ____.', ua: 'У докладному звіті чітко відзначили «____».' },
+    { en: 'Analysts debated the long-term impact of the ____.', ua: 'Аналітики сперечалися про наслідки «____».' },
+    { en: 'Careful planning prevented any issue with the ____.', ua: 'Уважне планування усунуло проблеми з «____».' },
+    { en: 'The editor asked to clarify the ____ in chapter two.', ua: 'Редактор попросив уточнити «____» у другому розділі.' },
+    { en: 'Two independent studies pointed toward the ____.', ua: 'Два незалежні дослідження вказали на «____».' },
+    { en: 'Their final strategy depended heavily on the ____.', ua: 'Остаточна стратегія залежала від «____».' },
+  ],
+  C1: [
+    { en: 'The keynote essay examined the subtle role of ____.', ua: 'Головний нарис досліджував тонке значення «____».' },
+    { en: 'Scholars rarely overlook the complexity of ____.', ua: 'Науковці рідко недооцінюють складність «____».' },
+    { en: 'His lecture framed ____ within modern history.', ua: 'Лекція розглянула «____» у контексті сучасної історії.' },
+    { en: 'Nuanced writing brings ____ sharply into focus.', ua: 'Влучний текст виразно окреслює «____».' },
+    { en: 'Critics praised how honestly the book treated ____.', ua: 'Критики схвалили чесний погляд книги на «____».' },
+    { en: 'A single chapter redefined the notion of ____.', ua: 'Один розділ по-новому розкрив поняття «____».' },
+  ],
+  XMAS: [
+    { en: 'By the glowing fir tree rested a charming ____.', ua: 'Біля сяйливої ялинки лежала чудова річ — «____».' },
+    { en: 'Grandmother kept a vintage ____ for winter holidays.', ua: 'Бабуся берегла старовинне «____» до зимових свят.' },
+    { en: 'Before the snowstorm, everyone admired the ____.', ua: 'Перед хуртовиною всі милувалися святковим «____».' },
+    { en: 'Guests smiled when they spotted the ____ near the hearth.', ua: 'Гості усміхнулися, помітивши біля каміна «____».' },
+    { en: 'On December mornings, the porch shines with ____.', ua: 'Грудневим ранком на ґанку видніється «____».' },
+    { en: 'She packed a tiny ____ inside the holiday parcel.', ua: 'У святковий пакунок вона поклала «____».' },
+  ],
+  IT: [
+    { en: 'The developer carefully configured the ____ before release.', ua: 'Перед релізом розробник уважно налаштував «____».' },
+    { en: 'A passing integration test verified the ____.', ua: 'Успішний тест перевірив коректність «____».' },
+    { en: 'During code review, they simplified the ____.', ua: 'Під час ревʼю коду спростили «____».' },
+    { en: 'Updated logs made debugging the ____ effortless.', ua: 'Оновлені логи полегшили пошук збоїв у «____».' },
+    { en: 'The architect documented the ____ inside the wiki.', ua: 'Архітектор описав «____» у внутрішній базі знань.' },
+    { en: 'Version two introduced a much faster ____.', ua: 'Друга версія додала значно швидший «____».' },
+  ],
+  TRAVEL: [
+    { en: 'Every traveler remembers seeing the ____ along the route.', ua: 'Кожен мандрівник запамʼятовує на маршруті «____».' },
+    { en: 'Our evening train stopped just past the ____.', ua: 'Наш вечірній поїзд зупинився одразу за «____».' },
+    { en: 'The pocket map marked the ____ in gold ink.', ua: 'На кишеньковій карті золотим позначили «____».' },
+    { en: 'Local guides always pause near the ____ for photos.', ua: 'Місцеві гіди завжди зупиняються біля «____».' },
+    { en: 'After crossing the ridge, we finally reached the ____.', ua: 'Перейшовши перевал, ми нарешті дісталися «____».' },
+    { en: 'A worn postcard featured the sunlit ____.', ua: 'На старій листівці красувалось «____».' },
+  ],
+  SCIENCE: [
+    { en: 'In the observatory notebook, she measured the ____ carefully.', ua: 'У зошиті обсерваторії ретельно виміряли «____».' },
+    { en: 'The microscope revealed the fine structure of ____.', ua: 'Мікроскоп показав тонку будову «____».' },
+    { en: 'Students sketched the ____ during the physics lab.', ua: 'На лабораторній студенти замалювали «____».' },
+    { en: 'New sensors tracked subtle shifts in the ____.', ua: 'Нові датчики фіксували найменші зміни «____».' },
+    { en: 'The textbook diagram labeled every part of the ____.', ua: 'Схема в підручнику підписала всі деталі «____».' },
+    { en: 'Clear calculations confirmed the behavior of ____.', ua: 'Точні розрахунки підтвердили поведінку «____».' },
+  ],
+  BUSINESS: [
+    { en: 'During the briefing, the team reviewed the ____ together.', ua: 'На нараді команда разом переглянула «____».' },
+    { en: 'Before signing, both partners double-checked the ____.', ua: 'Перед підписом обидві сторони перевірили «____».' },
+    { en: 'Quarter four results reflected strong growth in ____.', ua: 'Підсумки кварталу показали зростання «____».' },
+    { en: 'The founder outlined the ____ on a single slide.', ua: 'Засновниця коротко змалювала «____» на одному слайді.' },
+    { en: 'Finance requested an updated summary of the ____.', ua: 'Фінансовий відділ запросив оновлений огляд «____».' },
+    { en: 'Clear deadlines kept the ____ on schedule.', ua: 'Чіткі терміни втримали «____» у графіку.' },
+  ],
+  FOOD: [
+    { en: 'The chef seasoned the fresh ____ right before serving.', ua: 'Просто перед подачею кухар приготував «____».' },
+    { en: 'A hint of herbs lifted the flavor of the ____.', ua: 'Дрібка зелені освіжила смак «____».' },
+    { en: 'The Sunday market displayed baskets full of ____.', ua: 'На недільному ринку стояли кошики з «____».' },
+    { en: 'We paired the roasted ____ with crusty bread.', ua: 'Ми подали «____» разом із хрустким хлібом.' },
+    { en: 'Her handwritten recipe started with quality ____.', ua: 'Її рецепт починався з якісного інгредієнта: «____».' },
+    { en: 'Warm aroma from the ____ filled the dining room.', ua: 'Із кухні долинув апетитний аромат: «____».' },
+  ],
+  NATURE: [
+    { en: 'At dawn, explorers spotted the ____ beyond the ridge.', ua: 'На світанку за хребтом дослідники помітили «____».' },
+    { en: 'Gentle mist drifted slowly across the ____.', ua: 'Над «____» повільно плив легкий туман.' },
+    { en: 'The ranger sketched the rare ____ beside the trail.', ua: 'Лісник замалював біля стежки «____».' },
+    { en: 'After summer rain, life stirred around the ____.', ua: 'Після літнього дощу все ожило навколо «____».' },
+    { en: 'Wild wind brushed softly over the quiet ____.', ua: 'Легкий вітер торкався тихого простору — «____».' },
+    { en: 'Photographers camped early to capture the ____.', ua: 'Фотографи приїхали ще вдосвіта, щоб зняти «____».' },
+  ],
+  MEDICINE: [
+    { en: 'In the clinic, the doctor explained the role of ____.', ua: 'У клініці лікар детально пояснив значення «____».' },
+    { en: 'The medical chart noted steady progress with ____.', ua: 'У картці пацієнта відзначили позитивну динаміку: «____».' },
+    { en: 'Routine checkups often help detect the ____ early.', ua: 'Регулярний огляд допомагає вчасно виявити «____».' },
+    { en: 'The nurse carefully labeled the sterile ____.', ua: 'Медсестра охайно підписала стерильний засіб: «____».' },
+    { en: 'Research journals published new guidance on ____.', ua: 'Наукові видання оприлюднили рекомендації щодо «____».' },
+    { en: 'Good recovery habits work alongside proper ____.', ua: 'Здорова рутина підтримує правильний підхід: «____».' },
+  ],
+  ART: [
+    { en: 'At the museum exhibition, visitors admired the ____.', ua: 'На музейній виставці відвідувачі милувалися «____».' },
+    { en: 'Soft gallery lighting highlighted every curve of the ____.', ua: 'Мʼяке світло залу підкреслювало «____».' },
+    { en: 'The curator hung a framed note beside the ____.', ua: 'Куратор розмістив опис поруч із твором — «____».' },
+    { en: 'Restorers spent months cleaning the delicate ____.', ua: 'Реставратори місяцями відновлювали «____».' },
+    { en: 'Art students paused to copy the ____ in charcoal.', ua: 'Студенти зупинилися, щоб змалювати «____».' },
+    { en: 'The catalog devoted two color plates to the ____.', ua: 'У каталозі дві сторінки присвятили «____».' },
+  ],
+  HISTORY: [
+    { en: 'Chroniclers recorded the story of the ancient ____.', ua: 'Літописці зберегли в хроніках оповідь про «____».' },
+    { en: 'Excavations near the river uncovered an old ____.', ua: 'Розкопки біля річки відкрили давній артефакт — «____».' },
+    { en: 'Letters in the archive shed light on the ____.', ua: 'Архівні листи пролили світло на «____».' },
+    { en: 'Stone carvings recalled the era of the ____.', ua: 'Камʼяне різьблення нагадувало про добу «____».' },
+    { en: 'The historian compared maps showing the ____.', ua: 'Історик порівняв карти, де було «____».' },
+    { en: 'A quiet courtyard still preserves the ____.', ua: 'Тихий дворик і досі зберігає «____».' },
+  ],
+  EMOTIONS: [
+    { en: 'Through every word of the letter shone genuine ____.', ua: 'У кожному рядку листа відчувалось справжнє «____».' },
+    { en: 'Her quiet voice carried a sense of deep ____.', ua: 'У її спокійному голосі звучало глибоке «____».' },
+    { en: 'Shared victories often bring waves of warm ____.', ua: 'Спільні перемоги дарують хвилю щирого «____».' },
+    { en: 'He paused to gather composure and release the ____.', ua: 'Він зробив паузу, щоб опанувати «____».' },
+    { en: 'Close friends quickly notice a flicker of ____.', ua: 'Близькі друзі одразу помічають «____».' },
+    { en: 'Evening music gently softened any trace of ____.', ua: 'Вечірня музика лагідно згладжувала «____».' },
+  ],
+  SPORT: [
+    { en: 'The crowd cheered as the arena focused on the ____.', ua: 'Уся арена вибухнула оплесками: у центрі уваги «____».' },
+    { en: 'The coach praised disciplined training for the ____.', ua: 'Тренер відзначив дисципліну в підготовці до «____».' },
+    { en: 'Steady breathing helped the athlete master the ____.', ua: 'Рівне дихання допомогло спортсмену опанувати «____».' },
+    { en: 'Teammates huddled tightly right before the ____.', ua: 'Команда зібралася разом просто перед «____».' },
+    { en: 'New stadium records celebrated an unforgettable ____.', ua: 'Нові рекорди стадіону увічнили «____».' },
+    { en: 'Bright banners lined the field along the ____.', ua: 'Яскраві прапори вишикувалися вздовж «____».' },
+  ],
+  EXPERT: [
+    { en: 'Her monograph explored the true nuance of ____.', ua: 'У монографії розкрито глибокий відтінок «____».' },
+    { en: 'Only a seasoned specialist grasps the weight of ____.', ua: 'Лише досвідчений фахівець відчуває суть «____».' },
+    { en: 'The symposium debated competing views on ____.', ua: 'На симпозіумі порівнювали погляди на «____».' },
+    { en: 'Careful rhetoric turns ____ into a memorable argument.', ua: 'Точна риторика перетворює «____» на сильний аргумент.' },
+    { en: 'Archival commentary traced the evolution of ____.', ua: 'Наукові коментарі простежили розвиток «____».' },
+    { en: 'Few modern texts capture the precision of ____.', ua: 'Небагато текстів точно передають зміст «____».' },
+  ],
 };
 
-const TRACK_TEMPLATES_ES: Record<VocabTrack, ContextPair> = {
+function makeLangTrackPool(
+  base: Record<VocabTrack, ContextPair>,
+  extra: ContextPair[],
+): Record<VocabTrack, ContextPair[]> {
+  const out = {} as Record<VocabTrack, ContextPair[]>;
+  (Object.keys(base) as VocabTrack[]).forEach((track) => {
+    out[track] = [base[track], ...extra];
+  });
+  return out;
+}
+
+const NEUTRAL_ES: ContextPair[] = [
+  { en: 'En el cuaderno anotamos el ejemplo con ____.', ua: 'У зошиті ми записали приклад зі словом «____».' },
+  { en: 'El guía señaló ____ con una sonrisa tranquila.', ua: 'Гід показав на «____» зі спокійною усмішкою.' },
+  { en: 'En la carta de hoy apareció ____.', ua: 'У сьогоднішньому листі трапилось «____».' },
+  { en: 'Antes de seguir, conviene recordar ____.', ua: 'Перш ніж іти далі, варто згадати «____».' },
+];
+const NEUTRAL_IT: ContextPair[] = [
+  { en: 'Sul quaderno abbiamo scritto un esempio con ____.', ua: 'У зошиті ми записали приклад із «____».' },
+  { en: 'La guida ha indicato ____ lungo il percorso.', ua: 'Гід указав на «____» уздовж маршруту.' },
+  { en: 'Nella lettera di ieri si parlava di ____.', ua: 'У вчорашньому листі йшлося про «____».' },
+  { en: 'Prima di proseguire, ricordiamo bene ____.', ua: 'Перш ніж продовжити, пригадаймо «____».' },
+];
+const NEUTRAL_PL: ContextPair[] = [
+  { en: 'W zeszycie zapisaliśmy krótki przykład z ____.', ua: 'У зошиті ми записали короткий приклад із «____».' },
+  { en: 'Przewodnik zwrócił uwagę na ____ podczas spaceru.', ua: 'Гід звернув увагу на «____» під час прогулянки.' },
+  { en: 'W dzisiejszym liście pojawiło się słowo ____.', ua: 'У сьогоднішньому листі зʼявилось слово «____».' },
+  { en: 'Przed kolejnym krokiem warto przypomnieć ____.', ua: 'Перед наступним кроком варто згадати «____».' },
+];
+const NEUTRAL_DE: ContextPair[] = [
+  { en: 'Im Notizbuch steht ein klares Beispiel mit ____.', ua: 'У записнику є чіткий приклад із «____».' },
+  { en: 'Der Reiseführer zeigte unterwegs auf ____.', ua: 'Екскурсовод дорогою вказав на «____».' },
+  { en: 'Im heutigen Brief las man das Wort ____.', ua: 'У сьогоднішньому листі прочитали «____».' },
+  { en: 'Vor dem nächsten Schritt merken wir uns ____.', ua: 'Перед наступним кроком запамʼятаймо «____».' },
+];
+const NEUTRAL_FR: ContextPair[] = [
+  { en: 'Dans le carnet figure un exemple avec ____.', ua: 'У записнику є приклад із «____».' },
+  { en: 'Le guide a mentionné ____ en chemin.', ua: 'Гід згадав «____» дорогою.' },
+  { en: 'Dans cette note, on remarque le mot ____.', ua: 'У цій нотатці помітне слово «____».' },
+  { en: 'Avant dʼavancer, retenons bien ____.', ua: 'Перед тим як іти далі, запамʼятаймо «____».' },
+];
+const NEUTRAL_PT: ContextPair[] = [
+  { en: 'No caderno apontámos um exemplo com ____.', ua: 'У зошиті ми занотували приклад із «____».' },
+  { en: 'O guia destacou ____ durante o passeio.', ua: 'Гід відзначив «____» під час прогулянки.' },
+  { en: 'Na nota de hoje surgiu a palavra ____.', ua: 'У сьогоднішній нотатці зʼявилось слово «____».' },
+  { en: 'Antes de avançar, convém lembrar ____.', ua: 'Перш ніж рухатись далі, варто згадати «____».' },
+];
+const NEUTRAL_CZ: ContextPair[] = [
+  { en: 'Do sešitu jsme zapsali příklad se slovem ____.', ua: 'У зошит ми записали приклад зі словом «____».' },
+  { en: 'Průvodce cestou upozornil na ____.', ua: 'Гід дорогою звернув увагу на «____».' },
+  { en: 'V dnešní poznámce se objevilo ____.', ua: 'У сьогоднішній нотатці зʼявилось «____».' },
+  { en: 'Před dalším krokem si připomeňme ____.', ua: 'Перед наступним кроком пригадаймо «____».' },
+];
+
+const TRACK_TEMPLATES_ES = makeLangTrackPool({
   A1: { en: 'En casa usamos la palabra ____ cada día.', ua: 'Удома ми щодня вживаємо слово «____».' },
   A2: { en: 'Durante el paseo en Madrid vi ____.', ua: 'Під час прогулянки Мадридом я побачив(ла) «____».' },
   B1: { en: 'Esta experiencia nos enseñó el valor de ____.', ua: 'Цей досвід навчив нас цінувати «____».' },
   B2: { en: 'En el informe analizaron el papel de ____.', ua: 'У звіті проаналізували роль «____».' },
-  C1: { en: 'Su ensayo describe con precisión ____.', ua: 'Його есей точно описує поняття «____».' },
-  XMAS: { en: 'En Nochebuena la mesa brilló con ____.', ua: 'У Святвечір дім наповнився атмосферою «____».' },
+  C1: { en: 'Su ensayo describe con precisión ____.', ua: 'Його есей точно описує «____».' },
+  XMAS: { en: 'En Nochebuena junto al árbol brillaba ____.', ua: 'У Святвечір біля ялинки виднілося «____».' },
   IT: { en: 'El equipo revisó ____ antes de publicar.', ua: 'Команда перевірила «____» перед публікацією.' },
   TRAVEL: { en: 'En nuestro viaje recordaremos siempre ____.', ua: 'У нашій подорожі ми назавжди запамʼятаємо «____».' },
   SCIENCE: { en: 'En el laboratorio estudiaron de cerca ____.', ua: 'У лабораторії уважно дослідили «____».' },
@@ -797,16 +1144,16 @@ const TRACK_TEMPLATES_ES: Record<VocabTrack, ContextPair> = {
   HISTORY: { en: 'Las crónicas antiguas narran la época de ____.', ua: 'Давні хроніки оповідають про «____».' },
   EMOTIONS: { en: 'En su carta se sentía mucho ____.', ua: 'У цьому листі відчувалося справжнє «____».' },
   SPORT: { en: 'Toda la grada celebró ____ en el estadio.', ua: 'Увесь стадіон святкував «____».' },
-  EXPERT: { en: 'La monografía explora el matiz de ____.', ua: 'У монографії розкрито відтінок поняття «____».' },
-};
+  EXPERT: { en: 'La monografía explora el matiz de ____.', ua: 'У монографії розкрито відтінок «____».' },
+}, NEUTRAL_ES);
 
-const TRACK_TEMPLATES_IT: Record<VocabTrack, ContextPair> = {
+const TRACK_TEMPLATES_IT = makeLangTrackPool({
   A1: { en: 'Ogni giorno impariamo la parola ____ a casa.', ua: 'Щодня ми вивчаємо вдома слово «____».' },
   A2: { en: 'Passeggiando per Roma abbiamo trovato ____.', ua: 'Прогулюючись Римом, ми знайшли «____».' },
   B1: { en: 'Questo percorso mostra lʼimportanza di ____.', ua: 'Цей шлях показує важливість «____».' },
   B2: { en: 'Nel dibattito hanno esaminato ____.', ua: 'Під час дебатів дослідили «____».' },
   C1: { en: 'Il saggio chiarisce il concetto di ____.', ua: 'Есей розкриває поняття «____».' },
-  XMAS: { en: 'A Natale la casa si riempie di ____.', ua: 'На Різдво дім наповнюється «____».' },
+  XMAS: { en: 'A Natale vicino allʼalbero cʼera ____.', ua: 'На Різдво біля ялинки було «____».' },
   IT: { en: 'Lo sviluppatore ha configurato ____ prima del lancio.', ua: 'Розробник налаштував «____» перед релізом.' },
   TRAVEL: { en: 'Durante il viaggio abbiamo scoperto ____.', ua: 'Під час подорожі ми відкрили для себе «____».' },
   SCIENCE: { en: 'In laboratorio hanno osservato ____ con cura.', ua: 'У лабораторії уважно спостерігали за «____».' },
@@ -819,15 +1166,15 @@ const TRACK_TEMPLATES_IT: Record<VocabTrack, ContextPair> = {
   EMOTIONS: { en: 'Nelle sue parole traspariva ____.', ua: 'У цих словах відчувалося справжнє «____».' },
   SPORT: { en: 'Il pubblico ha applaudito ____ in campo.', ua: 'Глядачі аплодували «____» на полі.' },
   EXPERT: { en: 'Lo studio approfondisce il senso di ____.', ua: 'Дослідження розкриває суть «____».' },
-};
+}, NEUTRAL_IT);
 
-const TRACK_TEMPLATES_PL: Record<VocabTrack, ContextPair> = {
+const TRACK_TEMPLATES_PL = makeLangTrackPool({
   A1: { en: 'Codziennie używamy słowa ____ w domu.', ua: 'Щодня ми вживаємо слово «____» удома.' },
   A2: { en: 'Podczas spaceru po Krakowie zobaczyłem ____.', ua: 'Під час прогулянки Краковом я побачив «____».' },
   B1: { en: 'To doświadczenie uczy nas znaczenia ____.', ua: 'Цей досвід навчає нас цінності «____».' },
   B2: { en: 'W raporcie omówiono ważną rolę ____.', ua: 'У звіті розглянули важливу роль «____».' },
   C1: { en: 'Autor dokładnie opisuje pojęcie ____.', ua: 'Автор точно описує поняття «____».' },
-  XMAS: { en: 'W Wigilię w domu króluje ____.', ua: 'У Святвечір у домі панує «____».' },
+  XMAS: { en: 'W Wigilię pod choinką leżało ____.', ua: 'У Святвечір під ялинкою лежало «____».' },
   IT: { en: 'Programista sprawdził ____ przed wydaniem.', ua: 'Програміст перевірив «____» перед релізом.' },
   TRAVEL: { en: 'W trakcie podróży zapamiętamy ____.', ua: 'Під час подорожі ми запамʼятаємо «____».' },
   SCIENCE: { en: 'W pracowni dokładnie zbadano ____.', ua: 'У лабораторії ретельно дослідили «____».' },
@@ -840,15 +1187,15 @@ const TRACK_TEMPLATES_PL: Record<VocabTrack, ContextPair> = {
   EMOTIONS: { en: 'W tym liście wyraźnie czuć ____.', ua: 'У цьому листі чітко відчувається «____».' },
   SPORT: { en: 'Kibice świętowali ____ na stadionie.', ua: 'Уболівальники святкували «____» на стадіоні.' },
   EXPERT: { en: 'Monografia bada głęboki sens ____.', ua: 'Монографія досліджує глибокий сенс «____».' },
-};
+}, NEUTRAL_PL);
 
-const TRACK_TEMPLATES_DE: Record<VocabTrack, ContextPair> = {
+const TRACK_TEMPLATES_DE = makeLangTrackPool({
   A1: { en: 'Zu Hause benutzen wir das Wort ____ jeden Tag.', ua: 'Удома ми щодня вживаємо слово «____».' },
   A2: { en: 'Beim Spaziergang durch Berlin sah ich ____.', ua: 'Під час прогулянки Берліном я побачив «____».' },
   B1: { en: 'Diese Erfahrung zeigt die Bedeutung von ____.', ua: 'Цей досвід показує важливість «____».' },
   B2: { en: 'Im Bericht wurde die Rolle von ____ geprüft.', ua: 'У звіті розглянули роль «____».' },
   C1: { en: 'Der Aufsatz beschreibt den Begriff ____ genau.', ua: 'Есей точно описує поняття «____».' },
-  XMAS: { en: 'An Heiligabend glänzt das Haus voller ____.', ua: 'У Святвечір дім сяє атмосферою «____».' },
+  XMAS: { en: 'An Heiligabend neben der Tanne lag ____.', ua: 'У Святвечір біля ялинки лежало «____».' },
   IT: { en: 'Das Team prüfte ____ vor der Freigabe.', ua: 'Команда перевірила «____» перед релізом.' },
   TRAVEL: { en: 'Auf der Reise werden wir ____ nie vergessen.', ua: 'У подорожі ми назавжди запамʼятаємо «____».' },
   SCIENCE: { en: 'Im Labor wurde ____ sorgfältig untersucht.', ua: 'У лабораторії ретельно дослідили «____».' },
@@ -861,15 +1208,15 @@ const TRACK_TEMPLATES_DE: Record<VocabTrack, ContextPair> = {
   EMOTIONS: { en: 'In jedem Satz des Briefes spürte man ____.', ua: 'У кожному рядку листа відчувалося «____».' },
   SPORT: { en: 'Das Stadion feierte ____ lautstark.', ua: 'Стадіон гучно святкував «____».' },
   EXPERT: { en: 'Die Studie beleuchtet die Nuance von ____.', ua: 'Дослідження розкриває відтінок «____».' },
-};
+}, NEUTRAL_DE);
 
-const TRACK_TEMPLATES_FR: Record<VocabTrack, ContextPair> = {
+const TRACK_TEMPLATES_FR = makeLangTrackPool({
   A1: { en: 'À la maison, nous utilisons le mot ____ chaque jour.', ua: 'Удома ми щодня вживаємо слово «____».' },
   A2: { en: 'En flânant à Paris, nous avons vu ____.', ua: 'Прогулюючись Парижем, ми побачили «____».' },
   B1: { en: 'Cette expérience révèle la valeur de ____.', ua: 'Цей досвід розкриває цінність «____».' },
   B2: { en: 'Le rapport analyse le rôle de ____.', ua: 'У звіті проаналізовано роль «____».' },
   C1: { en: 'Cet essai précise la notion de ____.', ua: 'Цей есей уточнює поняття «____».' },
-  XMAS: { en: 'À Noël, la maison rayonne de ____.', ua: 'На Різдво дім наповнюється «____».' },
+  XMAS: { en: 'À Noël, près du sapin, on voyait ____.', ua: 'На Різдво біля ялинки виднілося «____».' },
   IT: { en: 'Lʼéquipe a vérifié ____ avant la sortie.', ua: 'Команда перевірила «____» перед релізом.' },
   TRAVEL: { en: 'Pendant ce voyage, nous retiendrons ____.', ua: 'У цій подорожі ми запамʼятаємо «____».' },
   SCIENCE: { en: 'Au laboratoire, on a mesuré ____ avec soin.', ua: 'У лабораторії уважно виміряли «____».' },
@@ -882,15 +1229,15 @@ const TRACK_TEMPLATES_FR: Record<VocabTrack, ContextPair> = {
   EMOTIONS: { en: 'Dans sa lettre, on ressentait ____.', ua: 'У його листі відчувалося справжнє «____».' },
   SPORT: { en: 'Le stade a acclamé ____ avec ferveur.', ua: 'Стадіон палко вітав «____».' },
   EXPERT: { en: 'La monographie explore le sens de ____.', ua: 'Монографія розкриває сенс «____».' },
-};
+}, NEUTRAL_FR);
 
-const TRACK_TEMPLATES_PT: Record<VocabTrack, ContextPair> = {
+const TRACK_TEMPLATES_PT = makeLangTrackPool({
   A1: { en: 'Em casa usamos a palavra ____ todos os dias.', ua: 'Удома ми щодня вживаємо слово «____».' },
   A2: { en: 'Num passeio por Lisboa vimos ____.', ua: 'На прогулянці Лісабоном ми побачили «____».' },
   B1: { en: 'Esta vivência mostra o valor de ____.', ua: 'Цей досвід показує цінність «____».' },
   B2: { en: 'No relatório analisaram o papel de ____.', ua: 'У звіті проаналізували роль «____».' },
   C1: { en: 'O ensaio descreve com rigor ____.', ua: 'Есей точно описує поняття «____».' },
-  XMAS: { en: 'No Natal, o lar enche-se de ____.', ua: 'На Різдво дім сповнюється «____».' },
+  XMAS: { en: 'No Natal, junto à árvore, havia ____.', ua: 'На Різдво біля ялинки стояло «____».' },
   IT: { en: 'A equipa testou ____ antes de lançar.', ua: 'Команда перевірила «____» перед релізом.' },
   TRAVEL: { en: 'Na viagem vamos recordar sempre ____.', ua: 'У подорожі ми назавжди запамʼятаємо «____».' },
   SCIENCE: { en: 'No laboratório observaram ____ com atenção.', ua: 'У лабораторії уважно дослідили «____».' },
@@ -903,15 +1250,15 @@ const TRACK_TEMPLATES_PT: Record<VocabTrack, ContextPair> = {
   EMOTIONS: { en: 'Na carta sentia-se grande ____.', ua: 'У листі відчувалося справжнє «____».' },
   SPORT: { en: 'O estádio celebrou ____ com alegria.', ua: 'Стадіон радісно святкував «____».' },
   EXPERT: { en: 'A obra aprofunda o sentido de ____.', ua: 'Праця розкриває глибину «____».' },
-};
+}, NEUTRAL_PT);
 
-const TRACK_TEMPLATES_CZ: Record<VocabTrack, ContextPair> = {
+const TRACK_TEMPLATES_CZ = makeLangTrackPool({
   A1: { en: 'Doma používáme slovo ____ každý den.', ua: 'Удома ми щодня вживаємо слово «____».' },
   A2: { en: 'Při procházce Prahou jsem viděl ____.', ua: 'Під час прогулянки Прагою я побачив «____».' },
   B1: { en: 'Tato zkušenost ukazuje hodnotu ____.', ua: 'Цей досвід показує цінність «____».' },
   B2: { en: 'Ve zprávě rozebrali roli ____.', ua: 'У звіті розібрали роль «____».' },
   C1: { en: 'Esej přesně popisuje pojem ____.', ua: 'Есей точно описує поняття «____».' },
-  XMAS: { en: 'O Vánocích domov naplní ____.', ua: 'На Різдво дім наповнить «____».' },
+  XMAS: { en: 'O Vánocích pod stromečkem čekalo ____.', ua: 'На Різдво під ялинкою чекало «____».' },
   IT: { en: 'Tým prověřil ____ před vydáním.', ua: 'Команда перевірила «____» перед релізом.' },
   TRAVEL: { en: 'Na cestě si navždy zapamatujeme ____.', ua: 'У подорожі ми назавжди запамʼятаємо «____».' },
   SCIENCE: { en: 'V laboratoři pečlivě zkoumali ____.', ua: 'У лабораторії ретельно дослідили «____».' },
@@ -924,7 +1271,7 @@ const TRACK_TEMPLATES_CZ: Record<VocabTrack, ContextPair> = {
   EMOTIONS: { en: 'V dopise bylo jasně cítit ____.', ua: 'У листі виразно відчувалося «____».' },
   SPORT: { en: 'Diváci oslavovali ____ na stadionu.', ua: 'Глядачі святкували «____» на стадіоні.' },
   EXPERT: { en: 'Studie zkoumá hluboký význam ____.', ua: 'Дослідження вивчає глибокий сенс «____».' },
-};
+}, NEUTRAL_CZ);
 
 const OVERRIDES_MULTILANG: Record<string, ContextPair> = {
   'es:SOL': { en: 'El ____ brilla sobre la plaza mayor.', ua: '«____» сяє над головною площею.' },
@@ -967,43 +1314,138 @@ const TRACK_TEMPLATES_BY_LANG = {
   cz: TRACK_TEMPLATES_CZ,
 } as const;
 
-export function getWordContextPair(word: VocabWord, masked: boolean): ContextPair {
+const NEUTRAL_POOL_BY_LANG = {
+  en: [
+    { en: 'A careful eye always spots the ____ right away.', ua: 'Уважний погляд одразу помічає «____».' },
+    { en: 'Someone sketched the ____ in the margin of the map.', ua: 'На березі карти хтось замалював «____».' },
+    { en: 'That quiet detail reminded us of the ____.', ua: 'Ця тиха деталь нагадала нам про «____».' },
+    { en: 'We kept a short note describing the ____.', ua: 'Ми залишили коротку нотатку про «____».' },
+  ],
+  es: NEUTRAL_ES,
+  it: NEUTRAL_IT,
+  pl: NEUTRAL_PL,
+  de: NEUTRAL_DE,
+  fr: NEUTRAL_FR,
+  pt: NEUTRAL_PT,
+  cz: NEUTRAL_CZ,
+} as const;
+
+function hashWordKey(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function detectWordCategory(word: VocabWord): 'verb' | 'adj' | 'plural' | 'noun' {
+  if (word.pos === 'v') return 'verb';
+  if (word.pos === 'adj') return 'adj';
+  if (word.pos === 'n_pl') return 'plural';
+  if (word.pos === 'n') return 'noun';
+
   const w = word.en.toUpperCase();
   const lang = word.lang ?? 'en';
-  let template: ContextPair | undefined;
+  const firstUa = word.ua.split(/[,/]/)[0]?.trim().toLowerCase() ?? '';
 
   if (lang === 'en') {
-    template = OVERRIDES[w];
-    if (!template) {
-      if (VERBS.has(w)) {
-        template = {
-          en: 'They chose to ____ with calm precision and skill.',
-          ua: 'Вони вирішили діяти впевнено й майстерно: «____».',
-        };
-      } else if (ADJS.has(w)) {
-        template = {
-          en: 'Everyone remarked how genuinely ____ the moment felt.',
-          ua: 'Усі відзначили, наскільки мить була «____».',
-        };
-      } else {
-        template = TRACK_TEMPLATES[word.track] ?? TRACK_TEMPLATES.A1;
-      }
-    }
-  } else {
-    template = OVERRIDES_MULTILANG[`${lang}:${w}`];
-    if (!template) {
-      const map = TRACK_TEMPLATES_BY_LANG[lang] ?? TRACK_TEMPLATES_ES;
-      template = map[word.track] ?? map.A1;
-    }
+    if (VERBS.has(w)) return 'verb';
+    if (ADJS.has(w)) return 'adj';
   }
+  if (!word.article) {
+    if (/(ти|тися|тись)$/.test(firstUa) && firstUa.length > 3) return 'verb';
+    if (/(ий|ій)$/.test(firstUa) && firstUa.length > 3) return 'adj';
+  }
+  if (lang === 'en' && w.endsWith('S') && !/(SS|US|IS|OUS)$/.test(w) && /[иії]$/.test(firstUa)) {
+    return 'plural';
+  }
+  return 'noun';
+}
 
-  if (masked) return template;
+export function hasCuratedContext(word: VocabWord): boolean {
+  const w = word.en.toUpperCase();
+  const lang = word.lang ?? 'en';
+  return lang === 'en' ? Boolean(OVERRIDES[w]) : Boolean(OVERRIDES_MULTILANG[`${lang}:${w}`]);
+}
+
+export function fillContextPair(pair: ContextPair, word: VocabWord): ContextPair {
   return {
-    en: template.en.replace('____', w),
-    ua: template.ua.replace('____', word.ua),
+    ...pair,
+    en: pair.en.replace('____', word.en.toUpperCase()),
+    ua: pair.ua.replace('____', word.ua),
   };
 }
 
-export function getWordContextSentence(word: VocabWord, masked: boolean): string {
-  return getWordContextPair(word, masked).en;
+export function getWordContextPair(
+  word: VocabWord,
+  masked: boolean,
+  opts?: ContextQueryOptions,
+): ContextPair {
+  const w = word.en.toUpperCase();
+  const lang = word.lang ?? 'en';
+  const curated = lang === 'en' ? OVERRIDES[w] : OVERRIDES_MULTILANG[`${lang}:${w}`];
+
+  let picked: ContextPair;
+  if (curated) {
+    picked = {
+      en: curated.en,
+      ua: curated.ua,
+      templateId: `curated:${lang}:${w}`,
+      isCurated: true,
+    };
+  } else {
+    const candidates: Array<{ pair: ContextPair; id: string }> = [];
+    if (lang === 'en') {
+      const cat = detectWordCategory(word);
+      const trackList = TRACK_TEMPLATES[word.track] ?? TRACK_TEMPLATES.A1;
+      if (cat === 'verb') {
+        VERB_TEMPLATES_EN.forEach((p, i) => candidates.push({ pair: p, id: `en:v:${i}` }));
+      } else if (cat === 'adj') {
+        ADJ_TEMPLATES_EN.forEach((p, i) => candidates.push({ pair: p, id: `en:adj:${i}` }));
+      } else if (cat === 'plural') {
+        PLURAL_TEMPLATES_EN.forEach((p, i) => candidates.push({ pair: p, id: `en:pl:${i}` }));
+        trackList.forEach((p, i) => candidates.push({ pair: p, id: `en:${word.track}:${i}` }));
+      } else {
+        trackList.forEach((p, i) => candidates.push({ pair: p, id: `en:${word.track}:${i}` }));
+      }
+      NEUTRAL_POOL_BY_LANG.en.forEach((p, i) => candidates.push({ pair: p, id: `en:n:${i}` }));
+    } else {
+      const map = TRACK_TEMPLATES_BY_LANG[lang] ?? TRACK_TEMPLATES_ES;
+      const trackList = map[word.track] ?? map.A1;
+      trackList.forEach((p, i) => candidates.push({ pair: p, id: `${lang}:${word.track}:${i}` }));
+      // Add cross-track neutral items so long sessions never collide
+      const altTrack: VocabTrack = word.track === 'B1' ? 'A2' : 'B1';
+      (map[altTrack] ?? []).slice(0, 2).forEach((p, i) => candidates.push({ pair: p, id: `${lang}:${altTrack}:x${i}` }));
+    }
+
+    const startIdx = hashWordKey(`${lang}:${word.track}:${w}`) % candidates.length;
+    const excluded = opts?.excludeTemplateIds;
+    let chosen = candidates[startIdx];
+    if (excluded && excluded.size > 0) {
+      for (let off = 0; off < candidates.length; off++) {
+        const cand = candidates[(startIdx + off) % candidates.length];
+        if (!excluded.has(cand.id)) {
+          chosen = cand;
+          break;
+        }
+      }
+    }
+    picked = {
+      en: chosen.pair.en,
+      ua: chosen.pair.ua,
+      templateId: chosen.id,
+      isCurated: false,
+    };
+  }
+
+  return masked ? picked : fillContextPair(picked, word);
+}
+
+export function getWordContextSentence(
+  word: VocabWord,
+  masked: boolean,
+  opts?: ContextQueryOptions,
+): string {
+  return getWordContextPair(word, masked, opts).en;
 }
