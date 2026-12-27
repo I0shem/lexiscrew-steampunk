@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexiscrew-pwa-v3.2.0';
+const CACHE_NAME = 'lexiscrew-pwa-v3.5.0';
 const PRECACHE_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -35,5 +35,18 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() => caches.match(req).then((cached) => cached || caches.match('/index.html'))),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('/');
+      return undefined;
+    }),
   );
 });

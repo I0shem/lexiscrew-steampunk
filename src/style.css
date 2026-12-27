@@ -2394,3 +2394,294 @@ input {
   color: #4f2f03;
 }
 
+
+/* ---------- v3.5.0 Quests, Chests, CEFR Test, Weekly Report & Reminders ---------- */
+.quests-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quest-card {
+  border-radius: 10px;
+  border: 1px solid rgba(196, 152, 74, 0.35);
+  background: rgba(14, 10, 7, 0.36);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+:root[data-theme='light'] .quest-card {
+  background: rgba(255, 250, 238, 0.72);
+  border-color: rgba(154, 108, 34, 0.35);
+}
+.quest-card.ready {
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 10px rgba(242, 198, 92, 0.22);
+}
+.quest-card.claimed {
+  opacity: 0.72;
+}
+.quest-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quest-emoji {
+  font-size: 20px;
+  width: 26px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.quest-card-head strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text-main);
+}
+.quest-card-head small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.quest-reward-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  border: 1px solid rgba(212, 160, 52, 0.45);
+  background: rgba(212, 160, 52, 0.14);
+  border-radius: 999px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+.quest-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quest-prog-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  border: 1px solid rgba(196, 152, 74, 0.28);
+}
+:root[data-theme='light'] .quest-prog-track {
+  background: rgba(90, 62, 24, 0.14);
+}
+.quest-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass), var(--brass-bright));
+  transition: width 0.25s ease;
+}
+.quest-prog-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  min-width: 38px;
+  text-align: right;
+}
+.quest-claim-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.quest-done-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--success);
+  white-space: nowrap;
+}
+.quest-wait-tag {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.quest-chest-card {
+  margin-top: 2px;
+  border-radius: 11px;
+  padding: 10px 12px;
+  border: 1px solid rgba(212, 160, 52, 0.48);
+  background: linear-gradient(135deg, rgba(190, 134, 42, 0.16), rgba(38, 26, 14, 0.45));
+}
+.quest-chest-card.royal {
+  border-color: rgba(242, 198, 92, 0.65);
+  background: linear-gradient(135deg, rgba(124, 72, 184, 0.22), rgba(212, 160, 52, 0.18));
+}
+.quest-chest-card.ready {
+  box-shadow: 0 0 14px rgba(242, 198, 92, 0.35);
+}
+.quest-chest-card.claimed {
+  opacity: 0.7;
+}
+:root[data-theme='light'] .quest-chest-card {
+  background: linear-gradient(135deg, rgba(242, 206, 128, 0.42), rgba(255, 248, 232, 0.85));
+}
+
+.report-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.xp-week-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 118px;
+  padding-top: 6px;
+}
+.xp-day-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+}
+.xp-day-val {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+.xp-day-bar-wrap {
+  flex: 1;
+  width: 100%;
+  max-width: 26px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.26);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border: 1px solid rgba(196, 152, 74, 0.24);
+}
+:root[data-theme='light'] .xp-day-bar-wrap {
+  background: rgba(90, 62, 24, 0.1);
+}
+.xp-day-bar {
+  width: 100%;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(180deg, var(--brass-bright), var(--brass));
+}
+.xp-day-bar.met {
+  background: linear-gradient(180deg, #6be39f, #2e9e61);
+}
+.xp-day-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.xp-day-col.today .xp-day-lbl {
+  color: var(--brass-bright);
+}
+
+.srs-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.srs-stage-box {
+  text-align: center;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 152, 74, 0.3);
+  background: rgba(14, 10, 7, 0.28);
+  padding: 6px 2px;
+}
+:root[data-theme='light'] .srs-stage-box {
+  background: rgba(255, 248, 232, 0.72);
+}
+.srs-stage-box strong {
+  display: block;
+  font-size: 14px;
+  font-family: var(--font-mono);
+  color: var(--brass-bright);
+}
+.srs-stage-box small {
+  display: block;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.cefr-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cefr-tier-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cefr-tier-lbl {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--brass-bright);
+  width: 24px;
+}
+.cefr-tier-num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  min-width: 78px;
+  text-align: right;
+}
+
+.rem-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.cefr-question-card {
+  text-align: center;
+  padding: 16px 12px;
+}
+.cefr-q-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.cefr-q-prompt {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  line-height: 1.3;
+}
+.cefr-result-hero {
+  text-align: center;
+  padding: 10px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.cefr-stamp-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 22px;
+  border-radius: 14px;
+  border: 2px solid var(--brass-bright);
+  background: linear-gradient(135deg, rgba(212, 160, 52, 0.25), rgba(38, 26, 14, 0.65));
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--brass-bright);
+  box-shadow: 0 0 18px rgba(242, 198, 92, 0.35);
+}
+.cefr-result-hero p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.cefr-result-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}

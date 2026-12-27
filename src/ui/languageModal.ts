@@ -24,6 +24,7 @@ export function renderLanguageModal(
     onSelectLang: (lang: TargetLang) => void;
     onRerenderModal: () => void;
     onAfterGoalChange: () => void;
+    onStartCefrTest: () => void;
   },
 ): void {
   const learnedCounts = getTotalLearnedWordsAllLangs(save);
@@ -49,6 +50,7 @@ export function renderLanguageModal(
             const learned = learnedCounts[code];
             const prof = code === save.lang ? save : save.langProgress[code];
             const cleared = Object.values(prof.levels).filter((l) => l?.completed).length;
+            const cefrBadge = prof.cefrLevel ? ` · 🎓 ${prof.cefrLevel}` : '';
             return `
               <button id="btn-lang-${code}" class="lang-grid-card ${active ? 'active' : ''}" data-lang="${code}">
                 <div class="lang-card-top">
@@ -56,12 +58,16 @@ export function renderLanguageModal(
                   <span class="lang-city">${meta.cityBadge}</span>
                 </div>
                 <strong>${meta.label}</strong>
-                <small>${learned}/${totalWords} сл. · ${cleared}/50 рів.</small>
+                <small>${learned}/${totalWords} сл. · ${cleared}/50 рів.${cefrBadge}</small>
                 <span class="lang-status-tag">${active ? '✓ Активна' : 'Обрати →'}</span>
               </button>
             `;
           }).join('')}
         </div>
+
+        <button id="btn-lang-cefr-test" class="secondary-btn" style="width:100%;margin-top:8px;">
+          🧭 ${save.cefrLevel ? `Перевірити рівень CEFR (зараз: ${save.cefrLevel})` : 'Пройти тест рівня CEFR (+45 ⚙)'}
+        </button>
 
         <div class="lang-xp-box">
           <p class="section-label" style="margin:0 0 6px;">
@@ -85,6 +91,7 @@ export function renderLanguageModal(
   `;
 
   document.getElementById('lang-close')!.onclick = callbacks.onClose;
+  document.getElementById('btn-lang-cefr-test')!.onclick = callbacks.onStartCefrTest;
 
   container.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
     btn.onclick = () => {

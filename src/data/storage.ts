@@ -1,16 +1,20 @@
 import { recordWordReview } from './srs';
 import {
+  ALL_CEFR_LEVELS,
   ALL_LANGS,
   ALL_TRACKS,
   MASTERY_MAX,
   STREAK_FREEZE_MAX,
   type BoosterType,
+  type CefrLevel,
   type DictionaryEntry,
   type DifficultyId,
   type GameMode,
   type KeySkinId,
   type LangProfileState,
   type PlateSkinId,
+  type QuestCycleProgress,
+  type ReminderTimeSlot,
   type SaveState,
   type SnowMode,
   type TargetLang,
@@ -29,6 +33,7 @@ const LEGACY_KEYS = [
 
 const VALID_PLATES: PlateSkinId[] = ['default', 'stained', 'candy', 'copper', 'crystal', 'clockwork_gold', 'aurora'];
 const VALID_KEYS: KeySkinId[] = ['ivory', 'obsidian', 'royal_gold', 'festive', 'celestial', 'diamond'];
+const VALID_REMINDER_TIMES: ReminderTimeSlot[] = ['09:00', '14:00', '19:30', '21:00'];
 
 export function createDefaultLangProfile(lang: TargetLang): LangProfileState {
   return {
@@ -43,6 +48,8 @@ export function createDefaultLangProfile(lang: TargetLang): LangProfileState {
     wordleStreak: 0,
     wordleBestStreak: 0,
     lastWordleDailyDate: null,
+    cefrLevel: null,
+    cefrScorePct: 0,
   };
 }
 
@@ -70,6 +77,8 @@ function syncActiveToLangProfile(save: SaveState): void {
     wordleStreak: save.wordleStreak,
     wordleBestStreak: save.wordleBestStreak,
     lastWordleDailyDate: save.lastWordleDailyDate,
+    cefrLevel: save.cefrLevel ?? null,
+    cefrScorePct: save.cefrScorePct ?? 0,
   };
 }
 
@@ -87,6 +96,8 @@ function applyLangProfileToActive(save: SaveState, lang: TargetLang): void {
   save.wordleStreak = prof.wordleStreak;
   save.wordleBestStreak = prof.wordleBestStreak;
   save.lastWordleDailyDate = prof.lastWordleDailyDate;
+  save.cefrLevel = prof.cefrLevel ?? null;
+  save.cefrScorePct = prof.cefrScorePct ?? 0;
 }
 
 export function createDefaultSave(): SaveState {
@@ -150,11 +161,28 @@ export function createDefaultSave(): SaveState {
     equippedPlateSkin: 'default',
     ownedKeySkins: ['ivory'],
     equippedKeySkin: 'ivory',
+    cefrLevel: null,
+    cefrScorePct: 0,
+    xpHistory: {},
+    dailyQuests: { key: '', progress: {}, claimedIds: [], chestClaimed: false },
+    weeklyQuests: { key: '', progress: {}, claimedIds: [], chestClaimed: false },
+    questsClaimedTotal: 0,
+    reminderEnabled: false,
+    reminderTime: '19:30',
+    lastReminderDate: null,
   };
 }
 
 function isValidLang(l: unknown): l is TargetLang {
   return typeof l === 'string' && ALL_LANGS.includes(l as TargetLang);
+}
+
+function isValidCefr(v: unknown): v is CefrLevel {
+  return typeof v === 'string' && ALL_CEFR_LEVELS.includes(v as CefrLevel);
+}
+
+function isValidReminderTime(v: unknown): v is ReminderTimeSlot {
+  return typeof v === 'string' && VALID_REMINDER_TIMES.includes(v as ReminderTimeSlot);
 }
 
 function isValidTheme(t: unknown): t is ThemeId {
@@ -179,6 +207,38 @@ function isValidXpGoal(g: unknown): g is 30 | 50 | 100 {
 
 function clampNum(v: unknown, fb: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fb;
+}
+
+function sanitizeQuestCycle(raw: unknown, fallbackKey = ''): QuestCycleProgress {
+  if (!raw || typeof raw !== 'object') {
+    return { key: fallbackKey, progress: {}, claimedIds: [], chestClaimed: false };
+  }
+  const r = raw as Partial<QuestCycleProgress>;
+  const progress: Record<string, number> = {};
+  if (r.progress && typeof r.progress === 'object') {
+    for (const [k, v] of Object.entries(r.progress)) {
+      progress[k] = Math.floor(clampNum(v, 0));
+    }
+  }
+  return {
+    key: typeof r.key === 'string' ? r.key : fallbackKey,
+    progress,
+    claimedIds: Array.isArray(r.claimedIds) ? r.claimedIds.filter((x): x is string => typeof x === 'string') : [],
+    chestClaimed: r.chestClaimed === true,
+  };
+}
+
+function sanitizeXpHistory(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object') return {};
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'number' && Number.isFinite(v) && v >= 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .slice(-21);
+  const out: Record<string, number> = {};
+  for (const [k, v] of entries) {
+    out[k] = Math.floor(v as number);
+  }
+  return out;
 }
 
 function sanitizeDictionary(raw: unknown, defaultLang: TargetLang): Record<string, DictionaryEntry> {
@@ -225,6 +285,8 @@ function sanitizeLangProfile(raw: unknown, lang: TargetLang): LangProfileState {
     wordleStreak: Math.floor(clampNum(p.wordleStreak, 0)),
     wordleBestStreak: Math.floor(clampNum(p.wordleBestStreak, 0)),
     lastWordleDailyDate: typeof p.lastWordleDailyDate === 'string' ? p.lastWordleDailyDate : null,
+    cefrLevel: isValidCefr(p.cefrLevel) ? p.cefrLevel : null,
+    cefrScorePct: Math.floor(clampNum(p.cefrScorePct, 0, 0, 100)),
   };
 }
 
@@ -365,7 +427,19 @@ export function loadSave(): SaveState {
       equippedPlateSkin: p.equippedPlateSkin && ownedPlates.includes(p.equippedPlateSkin) ? p.equippedPlateSkin : 'default',
       ownedKeySkins: ownedKeys,
       equippedKeySkin: p.equippedKeySkin && ownedKeys.includes(p.equippedKeySkin) ? p.equippedKeySkin : 'ivory',
+      cefrLevel: activeProf.cefrLevel ?? null,
+      cefrScorePct: activeProf.cefrScorePct ?? 0,
+      xpHistory: sanitizeXpHistory(p.xpHistory),
+      dailyQuests: sanitizeQuestCycle(p.dailyQuests),
+      weeklyQuests: sanitizeQuestCycle(p.weeklyQuests),
+      questsClaimedTotal: Math.floor(clampNum(p.questsClaimedTotal, 0)),
+      reminderEnabled: p.reminderEnabled === true,
+      reminderTime: isValidReminderTime(p.reminderTime) ? p.reminderTime : fb.reminderTime,
+      lastReminderDate: typeof p.lastReminderDate === 'string' ? p.lastReminderDate : null,
     };
+    if (loaded.dailyXpDate && loaded.dailyXp > 0 && !loaded.xpHistory[loaded.dailyXpDate]) {
+      loaded.xpHistory[loaded.dailyXpDate] = loaded.dailyXp;
+    }
     if (!modeMigratedV32 || !musicMigratedV32) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));

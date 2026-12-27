@@ -1,5 +1,6 @@
 import { getWordContextPair } from '../data/contextSentences';
 import { getLocalDateKey, isExpertUnlocked } from '../data/progression';
+import { recordQuestEvent } from '../data/quests';
 import { recordLearningActivity } from '../data/retention';
 import { recordWordReview } from '../data/srs';
 import { persistSave } from '../data/storage';
@@ -279,6 +280,7 @@ export function applyWordleInput(
       if (state.isDaily) save.lastWordleDailyDate = getLocalDateKey();
       recordWordReview(save, state.target, state.revealedLetterIndex !== null ? 2 : 3, 1);
       recordLearningActivity(save, 20);
+      recordQuestEvent(save, { wordlePlayed: 1, wordsCollected: 1 });
       persistSave(save);
       sfx.playWordVictoryChord();
       haptics.victory();
@@ -289,6 +291,7 @@ export function applyWordleInput(
       if (state.isDaily) save.lastWordleDailyDate = getLocalDateKey();
       recordWordReview(save, state.target, 0);
       recordLearningActivity(save, 8);
+      recordQuestEvent(save, { wordlePlayed: 1 });
       persistSave(save);
       sfx.playOrderPenalty();
       haptics.blocked();

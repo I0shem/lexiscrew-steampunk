@@ -1,5 +1,6 @@
 import { getWordContextPair } from '../data/contextSentences';
 import { isExpertUnlocked } from '../data/progression';
+import { recordQuestEvent } from '../data/quests';
 import { recordLearningActivity } from '../data/retention';
 import { formatNextReviewShort, getDueReviewWords, getMistakeWords, recordWordReview } from '../data/srs';
 import { persistSave } from '../data/storage';
@@ -510,6 +511,7 @@ export function renderTrainerScreen(
         save.gears += 6;
         recordWordReview(save, state.articleWord, 2);
         recordLearningActivity(save, 3);
+        recordQuestEvent(save, { quizCorrect: 1, wordsCollected: 1 });
         persistSave(save);
         sfx.playQuizFeedback(true);
         haptics.light();
@@ -544,6 +546,7 @@ export function renderTrainerScreen(
         save.gears += 8;
         recordWordReview(save, state.clozeWord, 2);
         recordLearningActivity(save, 3);
+        recordQuestEvent(save, { quizCorrect: 1, wordsCollected: 1 });
         persistSave(save);
         sfx.playQuizFeedback(true);
         haptics.light();
@@ -576,6 +579,7 @@ export function renderTrainerScreen(
         state.sprintCorrect += 1;
         save.trainerCorrect += 1;
         recordWordReview(save, cur, 2);
+        recordQuestEvent(save, { quizCorrect: 1, wordsCollected: 1 });
         sfx.playQuizFeedback(true);
         haptics.light();
       } else {
@@ -632,6 +636,7 @@ export function renderTrainerScreen(
         state.mistakeCorrect += 1;
         save.trainerCorrect += 1;
         recordWordReview(save, cur, 3);
+        recordQuestEvent(save, { quizCorrect: 1, wordsCollected: 1 });
         sfx.playQuizFeedback(true);
         haptics.light();
       } else {

@@ -3,6 +3,10 @@ import { ES_EXPANSION_COMPACT } from './vocab/esExpansion';
 import { IT_EXPANSION_COMPACT } from './vocab/itExpansion';
 import { PL_EXPANSION_COMPACT } from './vocab/plExpansion';
 import { CZ_COMPACT, DE_COMPACT, FR_COMPACT, PT_COMPACT } from './vocab/extraLangs';
+import { DE_EXPANSION_COMPACT } from './vocab/deExpansion';
+import { FR_EXPANSION_COMPACT } from './vocab/frExpansion';
+import { PT_EXPANSION_COMPACT } from './vocab/ptExpansion';
+import { CZ_EXPANSION_COMPACT } from './vocab/czExpansion';
 
 type RawEntry = readonly [term: string, ua: string, article?: string];
 type RawDeck = Record<VocabTrack, readonly RawEntry[]>;
@@ -1352,6 +1356,7 @@ function buildLangVocab(
   lang: Exclude<TargetLang, 'en'>,
   baseRaw?: RawDeck,
   compactExpansion?: Record<VocabTrack, string>,
+  extraCompact?: Record<VocabTrack, string>,
 ): Record<VocabTrack, VocabWord[]> {
   const out = {} as Record<VocabTrack, VocabWord[]>;
   for (const track of ALL_TRACKS) {
@@ -1359,6 +1364,7 @@ function buildLangVocab(
     const combined: RawEntry[] = [
       ...(baseRaw ? baseRaw[track] : []),
       ...parseCompactEntries(compactExpansion?.[track]),
+      ...parseCompactEntries(extraCompact?.[track]),
     ];
     for (const [termRaw, ua, article] of combined) {
       const term = termRaw.toUpperCase().replace(TERM_CLEAN_RE, '');
@@ -1386,10 +1392,10 @@ export const MULTILANG_VOCAB: Record<Exclude<TargetLang, 'en'>, Record<VocabTrac
   es: buildLangVocab('es', ES_RAW, ES_EXPANSION_COMPACT),
   it: buildLangVocab('it', IT_RAW, IT_EXPANSION_COMPACT),
   pl: buildLangVocab('pl', PL_RAW, PL_EXPANSION_COMPACT),
-  de: buildLangVocab('de', undefined, DE_COMPACT),
-  fr: buildLangVocab('fr', undefined, FR_COMPACT),
-  pt: buildLangVocab('pt', undefined, PT_COMPACT),
-  cz: buildLangVocab('cz', undefined, CZ_COMPACT),
+  de: buildLangVocab('de', undefined, DE_COMPACT, DE_EXPANSION_COMPACT),
+  fr: buildLangVocab('fr', undefined, FR_COMPACT, FR_EXPANSION_COMPACT),
+  pt: buildLangVocab('pt', undefined, PT_COMPACT, PT_EXPANSION_COMPACT),
+  cz: buildLangVocab('cz', undefined, CZ_COMPACT, CZ_EXPANSION_COMPACT),
 };
 
 export const MULTILANG_STARTER_WORDS: Record<TargetLang, VocabWord[]> = {

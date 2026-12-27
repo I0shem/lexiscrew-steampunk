@@ -135,21 +135,33 @@ test('ES/IT/PL combined decks reach >= 1500 unique words with Wordle 5/6/7 and a
   }
 });
 
-test('DE/FR/PT/CZ decks reach >= 420 unique words across 18 tracks with Wordle 5/6/7 and articles', () => {
+test('DE/FR/PT/CZ combined decks reach >= 1000 unique words across 18 tracks with Wordle 5/6/7 and articles', () => {
   const extraText = fs.readFileSync(path.join(srcDir, 'data', 'vocab', 'extraLangs.ts'), 'utf8');
-  for (const [lang, exportName] of [
-    ['de', 'DE_COMPACT'],
-    ['fr', 'FR_COMPACT'],
-    ['pt', 'PT_COMPACT'],
-    ['cz', 'CZ_COMPACT'],
+  for (const [lang, baseExport, expFile, expExport] of [
+    ['de', 'DE_COMPACT', 'deExpansion.ts', 'DE_EXPANSION_COMPACT'],
+    ['fr', 'FR_COMPACT', 'frExpansion.ts', 'FR_EXPANSION_COMPACT'],
+    ['pt', 'PT_COMPACT', 'ptExpansion.ts', 'PT_EXPANSION_COMPACT'],
+    ['cz', 'CZ_COMPACT', 'czExpansion.ts', 'CZ_EXPANSION_COMPACT'],
   ]) {
-    const entries = parseCompactExportBlock(extraText, exportName);
+    const expText = fs.readFileSync(path.join(srcDir, 'data', 'vocab', expFile), 'utf8');
+    const entries = [
+      ...parseCompactExportBlock(extraText, baseExport),
+      ...parseCompactExportBlock(expText, expExport),
+    ];
+    for (const [termRaw] of entries) {
+      const upper = termRaw.toUpperCase();
+      assert.equal(
+        upper.replace(TERM_CLEAN_RE, ''),
+        upper,
+        `${lang} term contains stripped characters: ${termRaw}`,
+      );
+    }
     const stats = summarizeDeck(entries);
-    assert.ok(stats.unique >= 420, `${lang} unique ${stats.unique} < 420`);
-    assert.ok(stats.l5 >= 50, `${lang} 5-letter pool ${stats.l5} < 50`);
-    assert.ok(stats.l6 >= 45, `${lang} 6-letter pool ${stats.l6} < 45`);
-    assert.ok(stats.l7 >= 35, `${lang} 7-letter pool ${stats.l7} < 35`);
-    assert.ok(stats.articles >= 200, `${lang} articles ${stats.articles} < 200`);
+    assert.ok(stats.unique >= 1000, `${lang} unique ${stats.unique} < 1000`);
+    assert.ok(stats.l5 >= 140, `${lang} 5-letter pool ${stats.l5} < 140`);
+    assert.ok(stats.l6 >= 120, `${lang} 6-letter pool ${stats.l6} < 120`);
+    assert.ok(stats.l7 >= 90, `${lang} 7-letter pool ${stats.l7} < 90`);
+    assert.ok(stats.articles >= 480, `${lang} articles ${stats.articles} < 480`);
     assert.ok(stats.diacritics > 0, `${lang} missing diacritics`);
   }
 });
@@ -209,4 +221,31 @@ test('v3.2.0 quality invariants: default mode, softer music, smooth geometry & p
   const lpMatch = musicText.match(/lp\.frequency\.value = (\d+);/);
   assert.ok(gainMatch && Number(gainMatch[1]) <= 0.16, 'MASTER_MAX_GAIN should be <= 0.16');
   assert.ok(lpMatch && Number(lpMatch[1]) <= 1800, 'lowpass frequency should be <= 1800 Hz');
+});
+
+test('v3.5.0 quests, chests, CEFR placement test, weekly report & reminders', () => {
+  for (const rel of [
+    'src/data/quests.ts',
+    'src/data/cefrTest.ts',
+    'src/data/weeklyReport.ts',
+    'src/ui/cefrModal.ts',
+    'src/ui/questsReportView.ts',
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, rel)), `Missing v3.5.0 module: ${rel}`);
+  }
+
+  const swText = fs.readFileSync(path.join(root, 'public', 'sw.js'), 'utf8');
+  assert.ok(swText.includes('lexiscrew-pwa-v3.5.0'), 'sw.js missing v3.5.0 cache name');
+  assert.ok(swText.includes('notificationclick'), 'sw.js missing notificationclick handler');
+
+  const html = fs.readFileSync(path.join(root, 'public', 'standalone.html'), 'utf8');
+  for (const needle of [
+    'Латунна скриня дня',
+    'Королівська скриня тижня',
+    'Тест рівня CEFR',
+    'Активність за 7 днів',
+    'Розумне нагадування',
+  ]) {
+    assert.ok(html.includes(needle), `standalone.html missing v3.5.0 string: ${needle}`);
+  }
 });

@@ -33,6 +33,7 @@ import {
   getReviewSessionBlueprint,
   prepareLevel,
 } from '../data/levels';
+import { recordQuestEvent } from '../data/quests';
 import { getCleanComboMultiplier, getLocalDateKey } from '../data/progression';
 import { getDueReviewWords } from '../data/srs';
 import { addBoosterCharge, persistSave } from '../data/storage';
@@ -785,6 +786,7 @@ export class GameController {
         if (this.orderStreak > this.save.bestOrderStreak) this.save.bestOrderStreak = this.orderStreak;
         const pts = Math.min(40, SCORE_ORDER_BASE + (this.orderStreak - 1) * SCORE_ORDER_STEP);
         this.recordScoreDelta(pts, 'По порядку');
+        recordQuestEvent(this.save, { orderHits: 1 });
         if (this.runType === 'blitz') this.blitzScore += pts;
         sfx.playUnscrew(true);
         haptics.light();
@@ -859,13 +861,15 @@ export class GameController {
         }
         this.wordOrderMistakes = 0;
 
-        if (this.wordBufferMistakes === 0) {
+        const wasCleanWord = this.wordBufferMistakes === 0;
+        if (wasCleanWord) {
           this.cleanStreak += 1;
           if (this.cleanStreak > this.save.maxCleanCombo) {
             this.save.maxCleanCombo = this.cleanStreak;
           }
         }
         this.wordBufferMistakes = 0;
+        recordQuestEvent(this.save, { wordsCollected: 1, cleanWords: wasCleanWord ? 1 : 0 });
 
         const mult = getCleanComboMultiplier(this.cleanStreak);
         const orderGearBonus = perfectOrder ? (this.runType === 'expert' ? 10 : 5) : 0;

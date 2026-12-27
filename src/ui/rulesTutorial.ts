@@ -57,7 +57,7 @@ const TUTORIAL_SLIDES = [
     emoji: '👑',
     title: '5. Режими навчання та Експерт 50+',
     body: 'Окрім 5 глав кампанії, тренуй 8 мов (🇬🇧🇪🇸🇮🇹🇵🇱🇩🇪🇫🇷🇵🇹🇨🇿) у «СловоДрук» (Wordle), «Тренажері» (Cloze, тест, SRS, артиклі), «Зʼєднай пари», «Бліці» й «Адвенті». Після 50 рівнів відкриється режим Експерт із 4 ексклюзивними скінами!',
-    visual: '8 мов · 13 400+ слів · Експерт (C2)',
+    visual: '8 мов · 16 300+ слів · Експерт (C2)',
   },
 ];
 
@@ -137,7 +137,10 @@ export function renderRulesScreen(
   const modesHtml = `
     <div class="brass-panel rules-block">
       <p class="section-label"><span>Режими гри та навчання</span></p>
-      <div class="rule-row"><span class="rule-ico">🌍</span><div><strong>8 мов в одному застосунку</strong><div class="rule-desc">Вивчай 🇬🇧 EN, 🇪🇸 ES, 🇮🇹 IT, 🇵🇱 PL, 🇩🇪 DE, 🇫🇷 FR, 🇵🇹 PT та 🇨🇿 CZ з окремим прогресом, словником і артиклями/родами.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🌍</span><div><strong>8 мов в одному застосунку</strong><div class="rule-desc">Вивчай 🇬🇧 EN, 🇪🇸 ES, 🇮🇹 IT, 🇵🇱 PL, 🇩🇪 DE, 🇫🇷 FR, 🇵🇹 PT та 🇨🇿 CZ (16 300+ записів, понад 1 100 унікальних слів у кожній новій мові).</div></div></div>
+      <div class="rule-row"><span class="rule-ico">📜</span><div><strong>Щоденні та тижневі квести + Скрині</strong><div class="rule-desc">Щодня 3 квести й <strong>Латунна скриня дня</strong> (+70 ⚙, +1 💡), щотижня 2 квести й <strong>Королівська скриня тижня</strong> (+150 ⚙, +1 💡, +1 Молоток).</div></div></div>
+      <div class="rule-row"><span class="rule-ico">🧭</span><div><strong>Адаптивний тест рівня CEFR</strong><div class="rule-desc">10 запитань (A1–C1) з визначенням рекомендованої складності та набору слів. Перше калібрування дарує <strong>+45 ⚙</strong>.</div></div></div>
+      <div class="rule-row"><span class="rule-ico">📊</span><div><strong>Тижневий звіт & Нагадування</strong><div class="rule-desc">7-денний графік XP, етапи SRS, покриття CEFR, тренування найслабшої теми та не-спам локальні нагадування раз на день.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🔁</span><div><strong>Автоматичне повторення (SRS)</strong><div class="rule-desc">Гра сама відстежує твої помилки та повертає слова в потрібний час через 4 стадії засвоєння (Знайоме → Майстер).</div></div></div>
       <div class="rule-row"><span class="rule-ico">🏷️</span><div><strong>Тренажер «Артиклі / Рід»</strong><div class="rule-desc">Окрема вкладка у Тренажері: обирай правильний артикль або рід (a/an, el/la, il/la/lo/lʼ, der/die/das, le/la/lʼ, o/a, m./ż./n., m./ž./s.) із граматичною підказкою.</div></div></div>
       <div class="rule-row"><span class="rule-ico">🗺️</span><div><strong>Мапа глав (1–50) і зірки</strong><div class="rule-desc">5 глав із різними темами та Босами кожні 5 рівнів. Максимум — 150 ★ зірок на кожну мову!</div></div></div>

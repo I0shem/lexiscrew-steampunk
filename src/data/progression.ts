@@ -1,3 +1,4 @@
+import { getClaimableQuestsCount } from './quests';
 import {
   ALL_LANGS,
   EXPERT_UNLOCK_LEVELS,
@@ -203,6 +204,21 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       return sum >= 30;
     },
   },
+  {
+    id: 'quest_hunter',
+    title: 'Мисливець за Квестами',
+    desc: 'Виконай і отримай нагороду за 5 квестів',
+    rewardGears: 70,
+    isUnlocked: (s) => (s.questsClaimedTotal ?? 0) >= 5,
+  },
+  {
+    id: 'cefr_calibrated',
+    title: 'Компас CEFR',
+    desc: 'Визнач свій рівень CEFR хоча б для однієї мови',
+    rewardGears: 60,
+    isUnlocked: (s) =>
+      ALL_LANGS.some((lg) => Boolean(lg === s.lang ? s.cefrLevel : s.langProgress?.[lg]?.cefrLevel)),
+  },
 ];
 
 export interface AdventDoorDef {
@@ -285,7 +301,12 @@ export function getAdventDoorStatus(save: SaveState, day: number): AdventDoorSta
   return 'catchup_playable';
 }
 
-export function getClaimableBadgesCount(save: SaveState): { daily: number; trophies: number; wordle: number } {
+export function getClaimableBadgesCount(save: SaveState): {
+  daily: number;
+  trophies: number;
+  wordle: number;
+  quests: number;
+} {
   const today = getLocalDateKey();
   const dailyTodo = save.completedDailyDates.includes(today) ? 0 : 1;
   let doorsReady = 0;
@@ -294,7 +315,12 @@ export function getClaimableBadgesCount(save: SaveState): { daily: number; troph
   }
   const achReady = ACHIEVEMENTS.filter((a) => !save.claimedAchievements.includes(a.id) && a.isUnlocked(save)).length;
   const wordleTodo = save.lastWordleDailyDate === today ? 0 : 1;
-  return { daily: dailyTodo + doorsReady, trophies: achReady, wordle: wordleTodo };
+  return {
+    daily: dailyTodo + doorsReady,
+    trophies: achReady,
+    wordle: wordleTodo,
+    quests: getClaimableQuestsCount(save),
+  };
 }
 
 export function getPlayerRank(save: SaveState): string {

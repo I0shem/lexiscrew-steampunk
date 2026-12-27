@@ -94,6 +94,11 @@ import { renderLanguageModal } from './ui/languageModal';
 import { applyWordleInput, createWordleState, renderWordleScreen, type WordleState } from './ui/wordleView';
 import { createTrainerState, renderTrainerScreen, type TrainerState } from './ui/trainerView';
 import { MECHANIC_TIPS, renderRulesScreen, renderTutorialModal } from './ui/rulesTutorial';
+import { ensureQuestCycles, recordQuestEvent } from './data/quests';
+import { createCefrSession, type CefrSession } from './data/cefrTest';
+import { checkDueStudyReminder } from './data/weeklyReport';
+import { renderCefrModal } from './ui/cefrModal';
+import { renderQuestsReportView, type QuestsTab } from './ui/questsReportView';
 
 type ScreenName =
   | 'menu'
@@ -102,6 +107,7 @@ type ScreenName =
   | 'trainer'
   | 'rules'
   | 'daily'
+  | 'quests'
   | 'trophies'
   | 'shop'
   | 'game'
@@ -172,6 +178,7 @@ const TRACK_KEYS: VocabTrack[] = ALL_TRACKS;
 const BOOSTER_KEYS: BoosterType[] = ['drill', 'magnet', 'hammer', 'magnifier'];
 
 const save: SaveState = loadSave();
+if (ensureQuestCycles(save)) persistSave(save);
 const startupFreeze = checkAndApplyStreakFreeze(save);
 let freezeNotice =
   startupFreeze.frozeCount > 0
@@ -179,6 +186,15 @@ let freezeNotice =
     : startupFreeze.streakLost
       ? 'Серія днів скинулась — почни нову сьогодні!'
       : '';
+const startupReminder = checkDueStudyReminder(save);
+if (!freezeNotice && startupReminder) freezeNotice = startupReminder;
+window.setInterval(() => {
+  const dueMsg = checkDueStudyReminder(save);
+  if (dueMsg && !freezeNotice) {
+    freezeNotice = dueMsg;
+    if (currentScreen === 'menu') renderMenu();
+  }
+}, 60_000);
 
 sfx.enabled = save.soundEnabled;
 haptics.enabled = save.hapticsEnabled;
@@ -202,6 +218,10 @@ let blitzOverStats: (RunStats & { isNewRecord: boolean; gearsEarned: number }) |
 let pauseOpen = false;
 let settingsOpen = false;
 let languageOpen = false;
+let cefrOpen = false;
+let cefrSession: CefrSession | null = null;
+let questsTab: QuestsTab = 'quests';
+let questsFeedback = '';
 let settingsReturnToPause = false;
 let tutorialOpen = false;
 let tutorialStep = 0;
@@ -232,6 +252,7 @@ app.innerHTML = `
     <section id="screen-trainer" class="screen hidden"></section>
     <section id="screen-rules" class="screen hidden"></section>
     <section id="screen-daily" class="screen hidden"></section>
+    <section id="screen-quests" class="screen hidden"></section>
     <section id="screen-trophies" class="screen hidden"></section>
     <section id="screen-shop" class="screen hidden"></section>
     <section id="screen-game" class="screen hidden">
@@ -263,6 +284,7 @@ const elWordle = document.getElementById('screen-wordle')!;
 const elTrainer = document.getElementById('screen-trainer')!;
 const elRules = document.getElementById('screen-rules')!;
 const elDaily = document.getElementById('screen-daily')!;
+const elQuests = document.getElementById('screen-quests')!;
 const elTrophies = document.getElementById('screen-trophies')!;
 const elShop = document.getElementById('screen-shop')!;
 const elGame = document.getElementById('screen-game')!;
@@ -360,7 +382,7 @@ function formatClock(totalSeconds: number): string {
 }
 
 function isModalActive(): boolean {
-  return Boolean(quizState || victoryData || blitzOverStats || pauseOpen || settingsOpen || languageOpen || tutorialOpen);
+  return Boolean(quizState || victoryData || blitzOverStats || pauseOpen || settingsOpen || languageOpen || cefrOpen || tutorialOpen);
 }
 
 function grantAdventDoorRewards(day: number): string {
@@ -397,6 +419,7 @@ function refreshCurrentView(): void {
   else if (currentScreen === 'trainer') renderTrainer();
   else if (currentScreen === 'rules') renderRules();
   else if (currentScreen === 'daily') renderDaily();
+  else if (currentScreen === 'quests') renderQuests();
   else if (currentScreen === 'trophies') renderTrophies();
   else if (currentScreen === 'shop') renderShop();
   else if (currentScreen === 'game' && currentSnapshot) renderGameHUD(currentSnapshot);
@@ -464,6 +487,7 @@ function showScreen(screen: ScreenName): void {
   pauseOpen = false;
   settingsOpen = false;
   languageOpen = false;
+  cefrOpen = false;
   tutorialOpen = false;
   if (screen !== 'game') {
     quizState = null;
@@ -483,6 +507,7 @@ function showScreen(screen: ScreenName): void {
   elTrainer.classList.toggle('hidden', screen !== 'trainer');
   elRules.classList.toggle('hidden', screen !== 'rules');
   elDaily.classList.toggle('hidden', screen !== 'daily');
+  elQuests.classList.toggle('hidden', screen !== 'quests');
   elTrophies.classList.toggle('hidden', screen !== 'trophies');
   elShop.classList.toggle('hidden', screen !== 'shop');
   elGame.classList.toggle('hidden', screen !== 'game');
@@ -492,6 +517,7 @@ function showScreen(screen: ScreenName): void {
   shopFeedback = '';
   adventFeedback = '';
   trophyFeedback = '';
+  questsFeedback = '';
   refreshCurrentView();
 }
 
@@ -660,6 +686,64 @@ function openLanguageModal(): void {
       if (languageOpen) openLanguageModal();
     },
     onAfterGoalChange: refreshCurrentView,
+    onStartCefrTest: () => openCefrTest(),
+  });
+}
+
+function openCefrTest(): void {
+  sfx.unlock();
+  music.unlockAndStart();
+  languageOpen = false;
+  settingsOpen = false;
+  pauseOpen = false;
+  tutorialOpen = false;
+  cefrOpen = true;
+  cefrSession = createCefrSession(save.lang);
+  renderCefr();
+}
+
+function renderCefr(): void {
+  if (!cefrOpen || !cefrSession) return;
+  renderCefrModal(elModalRoot, save, cefrSession, {
+    onClose: () => {
+      cefrOpen = false;
+      cefrSession = null;
+      elModalRoot.innerHTML = '';
+      refreshCurrentView();
+    },
+    onApplyRecommended: (track, difficulty) => {
+      save.track = track;
+      save.difficulty = difficulty;
+      persistSave(save);
+      wordleState = null;
+      trainerState = null;
+      cefrOpen = false;
+      cefrSession = null;
+      elModalRoot.innerHTML = '';
+      refreshCurrentView();
+    },
+    onRerender: renderCefr,
+    onSaveChanged: refreshCurrentView,
+  });
+}
+
+function renderQuests(): void {
+  renderQuestsReportView(elQuests, save, questsTab, questsFeedback || null, {
+    onBack: () => showScreen('menu'),
+    onSwitchTab: (tab) => {
+      questsTab = tab;
+      questsFeedback = '';
+      renderQuests();
+    },
+    onFeedback: (msg) => {
+      questsFeedback = msg;
+    },
+    onOpenCefr: openCefrTest,
+    onTrainTrack: (track) => {
+      trainerState = createTrainerState(save, 'cloze', track);
+      showScreen('trainer');
+    },
+    onRerender: renderQuests,
   });
 }
 
@@ -722,7 +806,7 @@ function renderMenu(): void {
     <div class="hero-card">
       ${garlandHtml()}
       <h1 class="menu-title">LEXISCREW</h1>
-      <p class="menu-subtitle">${langMeta.flag} ${langMeta.label} (${langMeta.cityBadge}) · ${langWordsCount} слів · ★ ${starsTotal.earned}/${starsTotal.max}</p>
+      <p class="menu-subtitle">${langMeta.flag} ${langMeta.label} (${langMeta.cityBadge}) · ${langWordsCount} слів · ★ ${starsTotal.earned}/${starsTotal.max}${save.cefrLevel ? ` · 🎓 ${save.cefrLevel}` : ''}</p>
       <div class="xp-goal-strip" id="hero-xp-strip" title="Натисни, щоб змінити щоденну ціль XP">
         <span class="xp-goal-label">⚡ ${todayXp}/${save.dailyXpGoal} XP</span>
         <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
@@ -775,6 +859,19 @@ function renderMenu(): void {
         <span class="hub-card-icon">⏱️</span>
         <strong>Бліц-друкарня</strong>
         <span>${save.blitzBestScore > 0 ? `Рекорд: ${save.blitzBestScore} · ${save.blitzBestWords} сл.` : '90 секунд на швидкість'}</span>
+      </button>
+
+      <button id="nav-quests" class="hub-card">
+        ${badges.quests > 0 ? `<span class="notif-badge">${badges.quests}</span>` : ''}
+        <span class="hub-card-icon">📜</span>
+        <strong>Квести & Звіт</strong>
+        <span>3 щоденні + 2 тижневі скрині</span>
+      </button>
+
+      <button id="nav-cefr" class="hub-card">
+        <span class="hub-card-icon">🧭</span>
+        <strong>Тест рівня CEFR</strong>
+        <span>${save.cefrLevel ? `Рівень: ${save.cefrLevel} (${save.cefrScorePct}%)` : '10 питань A1–C1 · +45 ⚙'}</span>
       </button>
 
       <button id="nav-daily" class="hub-card">
@@ -836,6 +933,8 @@ function renderMenu(): void {
   document.getElementById('nav-wordle')!.onclick = openWordle;
   document.getElementById('nav-trainer')!.onclick = openTrainer;
   document.getElementById('nav-blitz')!.onclick = launchBlitz;
+  document.getElementById('nav-quests')!.onclick = () => showScreen('quests');
+  document.getElementById('nav-cefr')!.onclick = openCefrTest;
   document.getElementById('nav-daily')!.onclick = () => showScreen('daily');
   document.getElementById('nav-dict')!.onclick = () => showScreen('dictionary');
   document.getElementById('nav-trophies')!.onclick = () => showScreen('trophies');
@@ -928,6 +1027,8 @@ function renderDaily(): void {
       </button>
     </div>
 
+    <button id="btn-daily-quests-jump" class="secondary-btn" style="font-size:12.5px;">📜 Квести, Скрині та Тижневий звіт${getClaimableBadgesCount(save).quests > 0 ? ` (${getClaimableBadgesCount(save).quests})` : ''}</button>
+
     <div class="brass-panel" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <div style="min-width:0;">
         <strong style="font-size:13.5px;color:var(--brass-bright);">🧊 Заморозка серії (${save.streakFreezes}/${STREAK_FREEZE_MAX})</strong>
@@ -976,6 +1077,7 @@ function renderDaily(): void {
 
   document.getElementById('btn-daily-back')!.onclick = () => showScreen('menu');
   document.getElementById('btn-play-daily')!.onclick = () => launchDaily(todayKey);
+  document.getElementById('btn-daily-quests-jump')!.onclick = () => showScreen('quests');
   document.getElementById('btn-daily-buy-freeze')?.addEventListener('click', () => {
     const res = buyStreakFreeze(save);
     sfx.playQuizFeedback(res.ok);
@@ -1930,6 +2032,7 @@ function renderQuizModal(): void {
         haptics.light();
         const isClean = !quizState.stats.usedRescue && quizState.stats.orderPenaltyTotal <= 15;
         recordWordReview(save, cur, isClean ? 3 : 2);
+        recordQuestEvent(save, { quizCorrect: 1 });
       } else {
         sfx.playQuizFeedback(false);
         haptics.blocked();
@@ -1990,6 +2093,7 @@ function renderQuizModal(): void {
         syncSnow();
       }
 
+      recordQuestEvent(save, { levelsCleared: 1, starsEarned });
       const xpRes = recordLearningActivity(save, rt === 'review' ? 25 : rt === 'expert' ? 30 : 20);
 
       victoryData = {
@@ -2280,6 +2384,7 @@ function renderMiniGame(): void {
             miniGame.completed = true;
             miniGame.rewardGears = 30 + Math.max(0, miniGame.bestCombo - 1) * 5;
             save.gears += miniGame.rewardGears;
+            recordQuestEvent(save, { wordsCollected: miniGame.totalPairs });
             recordLearningActivity(save, 10);
             persistSave(save);
             sfx.playWordVictoryChord();
@@ -2313,6 +2418,11 @@ if (urlMode === 'wordle') {
   showScreen('map');
 } else if (urlMode === 'daily') {
   showScreen('daily');
+} else if (urlMode === 'quests') {
+  showScreen('quests');
+} else if (urlMode === 'cefr') {
+  renderMenu();
+  openCefrTest();
 } else if (urlMode === 'rules') {
   showScreen('rules');
 } else {

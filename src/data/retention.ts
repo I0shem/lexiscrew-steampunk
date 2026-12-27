@@ -1,4 +1,5 @@
 import { getLocalDateKey } from './progression';
+import { recordQuestEvent } from './quests';
 import { persistSave } from './storage';
 import {
   DAILY_GOAL_REWARD_GEARS,
@@ -87,6 +88,17 @@ export function recordLearningActivity(
   save.dailyXp += safeXp;
   save.totalXp += safeXp;
 
+  if (!save.xpHistory || typeof save.xpHistory !== 'object') {
+    save.xpHistory = {};
+  }
+  save.xpHistory[todayKey] = (save.xpHistory[todayKey] ?? 0) + safeXp;
+  const histKeys = Object.keys(save.xpHistory).sort();
+  if (histKeys.length > 21) {
+    for (const oldKey of histKeys.slice(0, histKeys.length - 21)) {
+      delete save.xpHistory[oldKey];
+    }
+  }
+
   let streakIncremented = false;
   const lastKey = save.lastActivityDate;
   if (lastKey !== todayKey) {
@@ -115,6 +127,7 @@ export function recordLearningActivity(
     goalJustCompleted = true;
   }
 
+  recordQuestEvent(save, { xpEarned: safeXp });
   persistSave(save);
   return { xpAdded: safeXp, streakIncremented, goalJustCompleted };
 }

@@ -293,6 +293,17 @@ export interface BossRecord {
   bestTimeSec: number;
 }
 
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+export const ALL_CEFR_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
+export type ReminderTimeSlot = '09:00' | '14:00' | '19:30' | '21:00';
+
+export interface QuestCycleProgress {
+  key: string;
+  progress: Record<string, number>;
+  claimedIds: string[];
+  chestClaimed: boolean;
+}
+
 export interface LangProfileState {
   track: VocabTrack;
   levels: Record<number, LevelProgress>;
@@ -305,6 +316,8 @@ export interface LangProfileState {
   wordleStreak: number;
   wordleBestStreak: number;
   lastWordleDailyDate: string | null;
+  cefrLevel?: CefrLevel | null;
+  cefrScorePct?: number;
 }
 
 export interface SaveState {
@@ -366,6 +379,16 @@ export interface SaveState {
   equippedPlateSkin: PlateSkinId;
   ownedKeySkins: KeySkinId[];
   equippedKeySkin: KeySkinId;
+  // v3.5.0 retention, CEFR & smart reminders
+  cefrLevel: CefrLevel | null;
+  cefrScorePct: number;
+  xpHistory: Record<string, number>;
+  dailyQuests: QuestCycleProgress;
+  weeklyQuests: QuestCycleProgress;
+  questsClaimedTotal: number;
+  reminderEnabled: boolean;
+  reminderTime: ReminderTimeSlot;
+  lastReminderDate: string | null;
 }
 
 export const BOARD_WIDTH = 360;
